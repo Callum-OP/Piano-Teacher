@@ -11,8 +11,30 @@ const defaultSettings = {
     uiScale: 1.0,
     highContrast: false,
     performanceMode: false,
-    useFormalTitles: false
+    useFormalTitles: false,
+    reduceMotion: false,
+    theme: "dark"
 };
+
+// Which settings each section's Reset button puts back. Show Music Editor has no
+// section reset (turning it off would leave editor mode), only "Reset all settings".
+const SETTING_GROUPS = {
+    music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "limitToPianoSize"] },
+    display: { label: "display", keys: ["theme", "showLabels", "enableGlow", "performanceMode"] },
+    accessibility: { label: "accessibility", keys: ["highContrast", "reduceMotion", "uiScale"] }
+};
+
+// UI scale range (kept in step with the #ui-scale slider's min/max/step)
+const UI_SCALE_MIN = 1.0;
+const UI_SCALE_MAX = 1.4;
+const UI_SCALE_STEP = 0.05;
+function clampUiScale(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return UI_SCALE_MIN;
+    // Round to the step so repeated +/- presses don't drift (1.05 + 0.05 = 1.1000000000000001)
+    const stepped = Math.round(n / UI_SCALE_STEP) * UI_SCALE_STEP;
+    return Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, Number(stepped.toFixed(2))));
+}
 
 // Get and set settings. localStorage can throw (private mode) and stored data can
 // be corrupt, so both are guarded and fail safe.
@@ -65,12 +87,19 @@ function applySettings(settings) {
     }
 
     // Handle UI Scale Application
-    const uiScaleSlider = document.getElementById("ui-scale");
-    if (uiScaleSlider) {
-        uiScaleSlider.value = settings.uiScale || 1.0;
-        document.documentElement.style.setProperty('--ui-scale-factor', uiScaleSlider.value);
-        updateRangeFill(uiScaleSlider); 
-    }
+    applyUiScale(settings.uiScale);
+
+    // Reduce motion (the OS "reduce motion" preference also applies it, in the CSS)
+    const toggleRM = document.getElementById("toggle-reduce-motion");
+    if (toggleRM) toggleRM.checked = !!settings.reduceMotion;
+    document.body.classList.toggle("reduce-motion", !!settings.reduceMotion);
+
+    // Theme. High contrast has its own colours, so it wins over the light theme.
+    const theme = settings.theme === "light" ? "light" : "dark";
+    const themeRadio = document.getElementById("theme-" + theme);
+    if (themeRadio) themeRadio.checked = true;
+    // On <html>, not <body>, because the page background is painted on both.
+    document.documentElement.classList.toggle("theme-light", theme === "light" && !settings.highContrast);
 
     // Toggle high contrast mode
     const toggleHC = document.getElementById("toggle-high-contrast");
@@ -99,6 +128,35 @@ function applySettings(settings) {
     }
 }
 
+// Show the scale on the slider, its % readout and the -/+/reset buttons, and apply it to the page
+function applyUiScale(value) {
+    const scale = clampUiScale(value || UI_SCALE_MIN);
+    const pct = Math.round(scale * 100) + "%";
+    document.documentElement.style.setProperty('--ui-scale-factor', scale);
+
+    const slider = document.getElementById("ui-scale");
+    if (slider) {
+        slider.value = scale;
+        slider.setAttribute("aria-valuetext", pct);
+        if (typeof updateRangeFill === "function") updateRangeFill(slider);
+    }
+    const output = document.getElementById("ui-scale-value");
+    if (output) output.textContent = pct;
+    const down = document.getElementById("ui-scale-down");
+    if (down) down.disabled = scale <= UI_SCALE_MIN;
+    const up = document.getElementById("ui-scale-up");
+    if (up) up.disabled = scale >= UI_SCALE_MAX;
+    const reset = document.getElementById("ui-scale-reset");
+    if (reset) reset.disabled = scale === UI_SCALE_MIN;
+}
+
+function setUiScale(value) {
+    const currentSettings = loadSettings();
+    currentSettings.uiScale = clampUiScale(value);
+    saveSettings(currentSettings);
+    applyUiScale(currentSettings.uiScale);
+}
+
 // Change setting to the default that was set when the app first started
 function resetSettings() {
     if (!confirm("Reset all settings to defaults?")) return;
@@ -106,15 +164,35 @@ function resetSettings() {
     applySettings(defaultSettings);
 }
 
-// Show settings panel or not
+// Put just one section's settings back to their defaults, keeping the rest
+function resetSettingsGroup(groupName) {
+    const group = SETTING_GROUPS[groupName];
+    if (!group) return;
+    if (!confirm(`Reset the ${group.label} settings to defaults?`)) return;
+    const currentSettings = loadSettings();
+    group.keys.forEach((key) => { currentSettings[key] = defaultSettings[key]; });
+    saveSettings(currentSettings);
+    applySettings(currentSettings);
+}
+
+// Settings pop-up (see dialogs.js). tabName is "music", "display", "accessibility" or "saved".
+function getSettingsDialog() {
+    return document.getElementById("settings-dialog");
+}
+function openSettings(tabName) {
+    openDialog(getSettingsDialog(), tabName);
+}
+function closeSettings() {
+    closeDialog(getSettingsDialog());
+}
 function toggleSettings() {
-    const panel = document.getElementById("settings-panel");
-    if (!panel) return;
-    const isVisible = panel.style.display !== "none";
-    panel.style.display = isVisible ? "none" : "block";
+    const dialog = getSettingsDialog();
+    if (isDialogOpen(dialog)) closeSettings();
+    else openSettings();
 }
 
 function initSettings() {
+    if (typeof initDialog === "function") initDialog(getSettingsDialog());
     const settings = loadSettings();
     applySettings(settings);
 
@@ -127,7 +205,8 @@ function initSettings() {
         "toggle-glow": "enableGlow",
         "toggle-high-contrast": "highContrast",
         "toggle-performance": "performanceMode",
-        "toggle-formal-titles": "useFormalTitles"
+        "toggle-formal-titles": "useFormalTitles",
+        "toggle-reduce-motion": "reduceMotion"
     };
 
     Object.entries(toggleMap).forEach(([id, key]) => {
@@ -160,21 +239,39 @@ function initSettings() {
         });
     });
 
-    // Add listener loop for range slider input
+    // Theme radio buttons
+    document.querySelectorAll('input[name="theme"]').forEach((radio) => {
+        radio.addEventListener("change", () => {
+            if (!radio.checked) return;
+            const currentSettings = loadSettings();
+            currentSettings.theme = radio.value === "light" ? "light" : "dark";
+            saveSettings(currentSettings);
+            applySettings(currentSettings);
+        });
+    });
+
+    // UI scale: the slider, plus -, + and back-to-100% buttons
     const uiScaleSlider = document.getElementById("ui-scale");
     if (uiScaleSlider) {
-        uiScaleSlider.addEventListener("input", () => {
-            const currentSettings = loadSettings();
-            currentSettings.uiScale = parseFloat(uiScaleSlider.value);
-            saveSettings(currentSettings);
-            
-            document.documentElement.style.setProperty('--ui-scale-factor', uiScaleSlider.value);
-        });
+        uiScaleSlider.addEventListener("input", () => setUiScale(uiScaleSlider.value));
     }
+    const scaleButtons = {
+        "ui-scale-down": () => setUiScale(loadSettings().uiScale - UI_SCALE_STEP),
+        "ui-scale-up": () => setUiScale(loadSettings().uiScale + UI_SCALE_STEP),
+        "ui-scale-reset": () => setUiScale(UI_SCALE_MIN)
+    };
+    Object.entries(scaleButtons).forEach(([id, handler]) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener("click", handler);
+    });
 }
 
 document.addEventListener("DOMContentLoaded", initSettings);
 
 if (typeof module !== "undefined") {
-    module.exports = { loadSettings, saveSettings, applySettings };
+    module.exports = {
+        loadSettings, saveSettings, applySettings, resetSettingsGroup, clampUiScale, applyUiScale,
+        openSettings, closeSettings, toggleSettings,
+        defaultSettings, SETTING_GROUPS
+    };
 }

@@ -2,6 +2,7 @@
     /* Colors */
     --background: #08070d;
     --text: #eef2f6;
+    --text-dim: #aab4c3;
 
     --accent: linear-gradient(#e0a31b, #d96834);
     --accent-2: linear-gradient(#dba224, #e07445);
@@ -795,21 +796,6 @@ body.editor-mode .editor-overlay {
 /* ==========================================
    SETTINGS
    ========================================== */
-.settings-panel {
-    background: var(--card);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 12px;
-    padding: 1rem;
-    margin: 0.5rem 0;
-    width: 100%;
-}
-
-.settings-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-}
-
 footer {
     text-align: center; 
     padding: 2rem;
@@ -879,7 +865,7 @@ body.no-glow #stop:hover i {
 /* ==========================================
    SCALE TEXT & LABELS
    ========================================== */
-.form-check-label, .form-label, .settings-panel, footer {
+.form-check-label, .form-label, .settings-dialog, footer {
     font-size: calc(1rem * var(--ui-scale-factor)) !important;
 }
 .label {
@@ -975,7 +961,7 @@ body.performance-mode {
 body.performance-mode *,
 body.performance-mode .controls-card,
 body.performance-mode .piano-card,
-body.performance-mode .settings-panel {
+body.performance-mode .app-dialog {
     backdrop-filter: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
@@ -1007,7 +993,7 @@ body.high-contrast {
 /* Cards: no white outline in high contrast, just drop the backdrop blur */
 body.high-contrast .controls-card,
 body.high-contrast .piano-card,
-body.high-contrast .settings-panel {
+body.high-contrast .app-dialog {
     border: none !important;
     backdrop-filter: none !important;
 }
@@ -1105,11 +1091,9 @@ body.high-contrast .black-key.active .label {
 }
 
 @media (max-width: 600px) {
-    .settings-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 500px) {
-    .settings-grid { grid-template-columns: 1fr; }
     html, body {
         background-image: url('background-portrait.jpg');
         background-size: clamp(100%, 40vw, 300%);
@@ -1135,4 +1119,422 @@ body.high-contrast .black-key.active .label {
         padding-right: env(safe-area-inset-right);
     }
     .main { margin-top: 200px; }
+}
+
+/* ==========================================
+   SETTINGS SECTIONS, HINTS & CONTROLS
+   ========================================== */
+/* Top of each settings tab: a one-line description and that tab's Reset */
+.settings-pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+.settings-pane-head p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: calc(0.9rem * var(--ui-scale-factor));
+}
+/* One setting per row, with room between them for the hints */
+.settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+.settings-list .form-check {
+    margin: 0;
+}
+.settings-reset {
+    font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+    padding: 2px 10px;
+}
+/* One-line explanation under each setting */
+.settings-hint {
+    display: block;
+    margin-top: 2px;
+    font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+    line-height: 1.35;
+    color: var(--text-dim);
+}
+.settings-reset-all {
+    padding: 3px 12px !important;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+}
+.dialog-foot a {
+    color: var(--text-dim);
+    font-size: calc(0.85rem * var(--ui-scale-factor));
+}
+
+/* Two-way segmented choice (theme) */
+.settings-seg .btn {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--text);
+    padding: 4px 14px;
+}
+.settings-seg .btn-check:checked + .btn {
+    background: var(--accent);
+    border-color: var(--accent-3);
+    color: #1b1b1b;
+    font-weight: 700;
+}
+.settings-seg .btn-check:focus-visible + .btn {
+    outline: 2px solid var(--accent-3);
+    outline-offset: 2px;
+}
+
+/* Size control: - slider + then the % readout and a back-to-100% button */
+.scale-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.scale-control .range {
+    flex: 1;
+    min-width: 80px;
+}
+.scale-step {
+    min-width: calc(30px * var(--ui-scale-factor));
+    height: calc(30px * var(--ui-scale-factor));
+    padding: 0 6px;
+    line-height: 1;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: var(--text);
+    border-radius: 8px;
+}
+.scale-step:hover:not(:disabled) {
+    border-color: var(--accent-3) !important;
+    color: var(--accent-3);
+}
+.scale-step:disabled {
+    opacity: 0.35;
+}
+.scale-control output {
+    min-width: 3.2em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: calc(0.9rem * var(--ui-scale-factor));
+}
+
+/* Help button, matched to the settings gear */
+#help-btn {
+    color: var(--text);
+    border: none !important;
+    outline: none !important;
+    transition: color 0.25s ease-in-out;
+}
+#help-btn:hover,
+#help-btn:focus-visible {
+    color: var(--accent-3) !important;
+}
+
+/* ==========================================
+   POP-UP DIALOGS (Settings and Help share these; see dialogs.js)
+   ========================================== */
+.app-dialog {
+    width: min(640px, calc(100vw - 24px));
+    max-height: min(82vh, 720px);
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    background: var(--card);
+    background-color: var(--background);
+    color: var(--text);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+.app-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+/* Only the body scrolls; the header, tabs and footer keep their size */
+.dialog-head, .dialog-tabs, .dialog-foot {
+    flex-shrink: 0;
+}
+.dialog-tabs {
+    overflow-y: hidden;
+    scrollbar-width: none; /* still scrolls sideways if the tabs don't fit, just without a bar */
+}
+.dialog-tabs::-webkit-scrollbar {
+    display: none;
+}
+@media (max-width: 500px) {
+    /* (.app-dialog prefix so these win over the base tab rules further down) */
+    .app-dialog .dialog-tabs { padding: 0 8px; gap: 0; }
+    .app-dialog .dialog-tab { padding: 8px 7px; font-size: calc(0.85rem * var(--ui-scale-factor)); }
+}
+.app-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+/* Settings dims the page less, so changes (theme, labels, size) can be seen behind it */
+.settings-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.3);
+}
+.settings-dialog {
+    width: min(560px, calc(100vw - 24px));
+}
+.settings-dialog .dialog-body {
+    min-height: min(360px, 50vh);
+}
+.dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 8px 20px;
+}
+.dialog-title {
+    margin: 0;
+    font-size: calc(1.25rem * var(--ui-scale-factor));
+    font-weight: 700;
+}
+.dialog-title .bi {
+    color: var(--accent-3);
+    margin-right: 4px;
+}
+.dialog-close,
+.dialog-close:hover,
+.dialog-close:focus,
+.dialog-close:active {
+    color: var(--text);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: calc(1.1rem * var(--ui-scale-factor)) !important;
+}
+.dialog-close:hover {
+    color: var(--danger);
+}
+.dialog-close:focus-visible {
+    color: var(--danger);
+    outline: 2px solid var(--accent-3) !important;
+    outline-offset: 0;
+}
+.dialog-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    overflow-x: auto;
+}
+.dialog-tab {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: var(--text-dim);
+    padding: 8px 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    font-size: calc(0.95rem * var(--ui-scale-factor));
+}
+.dialog-tab:hover {
+    color: var(--text);
+}
+.dialog-tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent-3);
+}
+.dialog-tab:focus-visible {
+    outline: 2px solid var(--accent-3);
+    outline-offset: -2px;
+}
+.dialog-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    font-size: calc(0.95rem * var(--ui-scale-factor));
+    line-height: 1.5;
+}
+.help-steps,
+.help-tips {
+    margin: 0;
+    padding-left: 1.4em;
+}
+.help-steps li,
+.help-tips li {
+    margin-bottom: 0.7em;
+}
+.help-steps li::marker {
+    color: var(--accent-3);
+    font-weight: 700;
+}
+.help-steps b:first-child {
+    display: block;
+}
+.help-optional {
+    opacity: 0.8;
+}
+.help-swatch {
+    font-weight: 700;
+    font-size: inherit !important;
+}
+.help-swatch-right { color: var(--highlight-2); }
+.help-swatch-left { color: var(--highlightAlt-2); }
+.help-group {
+    margin: 1em 0 0.4em;
+    font-size: calc(0.8rem * var(--ui-scale-factor));
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-3);
+}
+.help-group:first-child {
+    margin-top: 0;
+}
+.help-keys {
+    display: grid;
+    grid-template-columns: calc(170px * var(--ui-scale-factor)) 1fr;
+    gap: 6px 16px;
+    margin: 0;
+}
+.help-keys dt {
+    font-weight: 600;
+}
+.help-keys dd {
+    margin: 0;
+    color: var(--text-dim);
+}
+.app-dialog kbd {
+    display: inline-block;
+    min-width: 1.8em;
+    padding: 1px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font: 600 0.85em 'Inter', system-ui, sans-serif;
+    text-align: center;
+}
+.app-dialog code {
+    color: var(--accent-3);
+}
+.dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 10px 20px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.dialog-foot-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+.dialog-foot .btn-primary {
+    padding: 6px 20px;
+}
+@media (max-width: 500px) {
+    .help-keys { grid-template-columns: 1fr; gap: 0 0; }
+    .help-keys dd { margin-bottom: 8px; }
+}
+
+/* ==========================================
+   REDUCE MOTION
+   Stops UI transitions, hover lifts and the spinning gear. Falling notes are moved
+   by JavaScript (they are the lesson itself), so they keep playing.
+   ========================================== */
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+}
+body.reduce-motion .btn:hover,
+body.reduce-motion .btn:active,
+body.reduce-motion #settings-btn:hover,
+body.reduce-motion #settings-btn:focus {
+    transform: none !important;
+}
+html:has(body.reduce-motion) {
+    scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition: none !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+    .btn:hover, .btn:active, #settings-btn:hover, #settings-btn:focus {
+        transform: none !important;
+    }
+}
+
+/* ==========================================
+   LIGHT THEME (on <html>; not applied while high contrast is on)
+   ========================================== */
+html.theme-light {
+    --background: #eef1f6;
+    --text: #1b2230;
+    --text-dim: #4b5565;
+    --accent-3: #b86a0c;
+    --card: linear-gradient(#ffffff 60%, #f7f8fb 100%);
+    --card-2: linear-gradient(#e4e8ef 60%, #dde2ea 100%);
+    --range-track: #cfd6e0;
+    color-scheme: light;
+}
+html.theme-light,
+html.theme-light body {
+    background-color: var(--background) !important;
+    background-image: linear-gradient(180deg, #f9e9d4 0%, #eef1f6 45%) !important;
+    background-blend-mode: normal;
+}
+html.theme-light body.performance-mode {
+    --card: #ffffff;
+    --card-2: #e4e8ef;
+}
+html.theme-light .controls-card.card,
+html.theme-light .piano-card.card,
+html.theme-light .piano-frame {
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 14px rgba(20, 30, 50, 0.08);
+}
+html.theme-light .hero-title { text-shadow: none; }
+html.theme-light .hero-subtitle { color: var(--text-dim); }
+html.theme-light .form-control {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.18);
+}
+html.theme-light .form-control::placeholder { color: #7a8494; }
+html.theme-light .text-light { color: var(--text) !important; }
+html.theme-light .btn-outline-light,
+html.theme-light #settings-btn,
+html.theme-light #mute {
+    color: var(--text);
+    border-color: rgba(0, 0, 0, 0.25);
+}
+html.theme-light .btn-outline-light:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--accent-3);
+}
+html.theme-light .btn-outline-primary { color: var(--text); }
+html.theme-light #octave-controls .btn {
+    background: rgba(0, 0, 0, 0.04);
+    border-color: rgba(0, 0, 0, 0.15);
+}
+html.theme-light .editor-hint { color: var(--text-dim); }
+html.theme-light .editor-overlay { background: rgba(0, 0, 0, 0.05); }
+html.theme-light footer { color: var(--text-dim); }
+html.theme-light .dialog-tabs,
+html.theme-light .dialog-foot {
+    border-color: rgba(0, 0, 0, 0.1);
+}
+html.theme-light .settings-seg .btn,
+html.theme-light .scale-step {
+    border-color: rgba(0, 0, 0, 0.2) !important;
+}
+html.theme-light .app-dialog {
+    border-color: rgba(0, 0, 0, 0.1);
+    box-shadow: 0 20px 60px rgba(20, 30, 50, 0.25);
+}
+html.theme-light .app-dialog::backdrop { background: rgba(20, 30, 50, 0.45); }
+html.theme-light .settings-dialog::backdrop { background: rgba(20, 30, 50, 0.2); }
+html.theme-light .app-dialog kbd {
+    border-color: rgba(0, 0, 0, 0.25);
+    background: #f4f6f9;
 }

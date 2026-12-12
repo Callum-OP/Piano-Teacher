@@ -28,7 +28,9 @@ Piano Teacher is available across desktop, mobile, and the web:
 - **Hand isolation** — use the Left/Right hand toggle buttons to silence a hand during autoplay so you can focus on one hand at a time, then re-enable it when ready.
 - **Playback control** — press the **spacebar** to play/pause autoplay (it won't trigger while you're typing in a field). Click the tempo value (e.g. `1x`) to reset the tempo. Dragging the tempo slider lands exactly where you release it; only a click/tap near the middle snaps to `1x`.
 - **Export as MIDI** — click **Export MIDI** (next to the MIDI upload) to download whatever is currently loaded — a preset, saved piece, MIDI upload, or your editor changes — as a standard `.mid` file you can open in other music apps.
-- **Back up & share your saved list** — use **Export list** / **Import list** in the saved-music section to save your whole custom list to a JSON file and merge it back in on another device. Importing only adds pieces you don't already have, so it never overwrites your existing music.
+- **Help & shortcuts** — click **Help** (next to Settings) or press **?** for a getting-started guide, a list of shortcuts and tips. It opens by itself the first time the app is launched.
+- **Themes & accessibility** — Settings open in a pop-up with four tabs (Music, Display, Accessibility, Saved music); every setting has a short explanation, and each tab has its own **Reset**. Choose a **Dark** or **Light** theme, turn on **High Contrast Mode** or **Reduce Motion** (which also follows your device's reduce-motion setting), and use the **−** / **+** buttons to scale text and buttons up to 140%.
+- **Back up & share your saved list** — use **Export list** / **Import list** in Settings (on the *Saved music* tab) to save your whole custom list to a JSON file and merge it back in on another device. Importing only adds pieces you don't already have, so it never overwrites your existing music.
 
 ### Music Editor (beta)
 

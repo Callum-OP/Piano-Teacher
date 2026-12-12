@@ -374,12 +374,16 @@
         <section class="controls-card card shadow-sm mb-4">
         <div class="card-body">
             <div class="row g-3 align-items-center">
-                <!-- Settings button -->
+                <!-- Settings and help buttons -->
                 <div class="col-12 col-md-4 transport">
-                    <button class="btn" id="settings-btn" onclick="toggleSettings()" aria-label="Settings">
+                    <button class="btn" id="settings-btn" onclick="openSettings()" aria-label="Settings" aria-haspopup="dialog">
                         <i class="bi bi-gear"></i>
                     </button>
                     <span>Settings</span>
+                    <button class="btn ms-2" id="help-btn" onclick="openHelp()" aria-label="Help and shortcuts" aria-haspopup="dialog" title="Help and shortcuts (?)">
+                        <i class="bi bi-question-circle"></i>
+                    </button>
+                    <span>Help</span>
                 </div>
                 <!-- Additional info -->
                 <div class="col-12 col-md-8 text-md-end">
@@ -389,87 +393,6 @@
                 </div>
             </div>
 
-            <!-- Hidden Settings Panel Expansion -->
-            <div id="settings-panel" class="settings-panel panel-expansion p-3 mb-4 rounded-3" style="display:none;">
-                <div class="row g-3">
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="toggle-labels" checked>
-                            <label class="form-check-label" for="toggle-labels">Show Note Labels</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="toggle-formal-titles">
-                            <label class="form-check-label" for="toggle-formal-titles">Use Formal Titles for Preset Music</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="auto-sort" checked>
-                            <label class="form-check-label" for="auto-sort">Auto Sort MIDI Keys</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="limit-midi">
-                            <label class="form-check-label" for="limit-midi">Limit MIDI Tracks to 2</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="limit-piano">
-                            <label class="form-check-label" for="limit-piano">Limit Notes to Piano Size</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="show-editor">
-                            <label class="form-check-label" for="show-editor">Show Music Editor</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="toggle-high-contrast">
-                            <label class="form-check-label" for="toggle-high-contrast">High Contrast Mode</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="toggle-performance">
-                            <label class="form-check-label" for="toggle-performance">Performance Mode</label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="form-check form-switch custom-deck-switch">
-                            <input class="form-check-input" type="checkbox" id="toggle-glow" checked>
-                            <label class="form-check-label" for="toggle-glow">UI Glow Effects</label>
-                        </div>
-                    </div>
-                </div>
-                <br>
-                <div class="row g-3">
-                    <div class="col-12 col-md-4">
-                        <!-- Move the whole saved list between devices: export to a JSON file, import to merge -->
-                        <div>
-                            <label for="ui-scale" class="form-label mb-1">Saved Music List Options</label><br>
-                            <button class="btn btn-sm btn-outline-secondary" onclick="exportCustomMusic()">Export</button>
-                            <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('importMusicFile').click()">Import</button>
-                            <input type="file" id="importMusicFile" accept=".json,application/json" hidden onchange="importCustomMusicFile(this.files[0]); this.value='';">
-                            <small class="text-muted">Share or transfer saved music between devices.</small>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <div class="custom-deck-slider">
-                            <label for="ui-scale" class="form-label mb-1">UI, Text & Button Scale</label>
-                            <input type="range" class="range" id="ui-scale" min="1" max="1.4" step="0.05" value="1">
-                        </div>
-                    </div>
-                </div>
-                <div class="text-end mt-2">
-                    <button class="btn btn-sm btn-outline-danger px-3" onclick="resetSettings()">Reset Defaults</button>
-                </div>
-            </div>
 
             <hr class="my-1"> <!-- Gap -->
 
@@ -551,6 +474,244 @@
     </main>
 
     <br>
+    <!-- Settings pop-up, in four tabs. Each tab has its own Reset; changes apply straight away and are kept. -->
+    <dialog id="settings-dialog" class="app-dialog settings-dialog" aria-labelledby="settings-title">
+        <div class="dialog-head">
+            <h2 id="settings-title" class="dialog-title"><i class="bi bi-gear"></i> Settings</h2>
+            <button type="button" class="btn dialog-close" onclick="closeSettings()" aria-label="Close settings" title="Close (Esc)"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <div class="dialog-tabs" role="tablist" aria-label="Settings sections">
+            <button type="button" class="dialog-tab active" role="tab" data-tab="music" id="settings-tab-music" aria-controls="settings-pane-music" aria-selected="true">Music</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="display" id="settings-tab-display" aria-controls="settings-pane-display" aria-selected="false" tabindex="-1">Display</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="accessibility" id="settings-tab-accessibility" aria-controls="settings-pane-accessibility" aria-selected="false" tabindex="-1">Accessibility</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="saved" id="settings-tab-saved" aria-controls="settings-pane-saved" aria-selected="false" tabindex="-1">Saved music</button>
+        </div>
+
+        <div class="dialog-body">
+            <!-- Music & playback -->
+            <div class="dialog-pane" role="tabpanel" id="settings-pane-music" aria-labelledby="settings-tab-music">
+                <div class="settings-pane-head">
+                    <p>How music is loaded and listed.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary settings-reset" onclick="resetSettingsGroup('music')">Reset</button>
+                </div>
+                <div class="settings-list">
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="toggle-formal-titles" aria-describedby="hint-formal-titles">
+                        <label class="form-check-label" for="toggle-formal-titles">Use Formal Titles for Preset Music</label>
+                        <small class="settings-hint" id="hint-formal-titles">Show full names, such as “Suite bergamasque, L. 75: III. Clair de lune”, instead of the short ones.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="auto-sort" checked aria-describedby="hint-auto-sort">
+                        <label class="form-check-label" for="auto-sort">Auto Sort MIDI Keys</label>
+                        <small class="settings-hint" id="hint-auto-sort">When you upload a MIDI file, share its notes between the left and right hands so each hand can reach them.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="limit-midi" aria-describedby="hint-limit-midi">
+                        <label class="form-check-label" for="limit-midi">Limit MIDI Tracks to 2</label>
+                        <small class="settings-hint" id="hint-limit-midi">Only read the first two tracks of a MIDI file (right hand, then left), ignoring extra instruments.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="limit-piano" aria-describedby="hint-limit-piano">
+                        <label class="form-check-label" for="limit-piano">Limit Notes to Piano Size</label>
+                        <small class="settings-hint" id="hint-limit-piano">Drop notes that don’t fit on the piano shown, which helps on the smaller keyboard.</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Display -->
+            <div class="dialog-pane" role="tabpanel" id="settings-pane-display" aria-labelledby="settings-tab-display" hidden>
+                <div class="settings-pane-head">
+                    <p>How the app and piano look.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary settings-reset" onclick="resetSettingsGroup('display')">Reset</button>
+                </div>
+                <div class="settings-list">
+                    <div class="settings-field" role="radiogroup" aria-labelledby="theme-label" aria-describedby="hint-theme">
+                        <div class="form-label mb-1" id="theme-label">Theme</div>
+                        <div class="btn-group settings-seg" role="presentation">
+                            <input type="radio" class="btn-check" name="theme" id="theme-dark" value="dark" autocomplete="off" checked>
+                            <label class="btn btn-sm" for="theme-dark"><i class="bi bi-moon-stars"></i> Dark</label>
+                            <input type="radio" class="btn-check" name="theme" id="theme-light" value="light" autocomplete="off">
+                            <label class="btn btn-sm" for="theme-light"><i class="bi bi-sun"></i> Light</label>
+                        </div>
+                        <small class="settings-hint" id="hint-theme">Light suits bright rooms. High Contrast Mode, when on, takes priority.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="toggle-labels" checked aria-describedby="hint-labels">
+                        <label class="form-check-label" for="toggle-labels">Show Note Labels</label>
+                        <small class="settings-hint" id="hint-labels">Write the note name (C4, D4…) on the piano keys.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="toggle-glow" checked aria-describedby="hint-glow">
+                        <label class="form-check-label" for="toggle-glow">UI Glow Effects</label>
+                        <small class="settings-hint" id="hint-glow">Soft glows on keys and buttons. Hidden while Performance or High Contrast Mode is on.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="toggle-performance" aria-describedby="hint-performance">
+                        <label class="form-check-label" for="toggle-performance">Performance Mode</label>
+                        <small class="settings-hint" id="hint-performance">Turn off blur, shadows and glows so playback stays smooth on slower devices.</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Accessibility -->
+            <div class="dialog-pane" role="tabpanel" id="settings-pane-accessibility" aria-labelledby="settings-tab-accessibility" hidden>
+                <div class="settings-pane-head">
+                    <p>Make the app easier to see, read and use.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary settings-reset" onclick="resetSettingsGroup('accessibility')">Reset</button>
+                </div>
+                <div class="settings-list">
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="toggle-high-contrast" aria-describedby="hint-high-contrast">
+                        <label class="form-check-label" for="toggle-high-contrast">High Contrast Mode</label>
+                        <small class="settings-hint" id="hint-high-contrast">Stronger colours and outlines, with a plain background.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="toggle-reduce-motion" aria-describedby="hint-reduce-motion">
+                        <label class="form-check-label" for="toggle-reduce-motion">Reduce Motion</label>
+                        <small class="settings-hint" id="hint-reduce-motion">Stop buttons moving, spinning and fading. The falling notes still play.</small>
+                    </div>
+                    <div class="settings-field">
+                        <label for="ui-scale" class="form-label mb-1">UI, Text &amp; Button Scale</label>
+                        <div class="scale-control">
+                            <button type="button" class="btn btn-sm scale-step" id="ui-scale-down" aria-label="Smaller text and buttons" title="Smaller">&minus;</button>
+                            <input type="range" class="range" id="ui-scale" min="1" max="1.4" step="0.05" value="1" aria-valuetext="100%" aria-describedby="hint-ui-scale">
+                            <button type="button" class="btn btn-sm scale-step" id="ui-scale-up" aria-label="Larger text and buttons" title="Larger">+</button>
+                            <output id="ui-scale-value" for="ui-scale">100%</output>
+                            <button type="button" class="btn btn-sm scale-step" id="ui-scale-reset" aria-label="Reset scale to 100%" title="Back to 100%"><i class="bi bi-arrow-counterclockwise"></i></button>
+                        </div>
+                        <small class="settings-hint" id="hint-ui-scale">Make text and buttons bigger and easier to tap.</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Editor & saved music -->
+            <div class="dialog-pane" role="tabpanel" id="settings-pane-saved" aria-labelledby="settings-tab-saved" hidden>
+                <div class="settings-pane-head">
+                    <p>Write your own music and keep it safe.</p>
+                </div>
+                <div class="settings-list">
+                    <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="show-editor" aria-describedby="hint-show-editor">
+                        <label class="form-check-label" for="show-editor">Show Music Editor</label>
+                        <small class="settings-hint" id="hint-show-editor">Add an Editor Mode button above the piano for writing and changing notes (beta).</small>
+                    </div>
+                    <!-- Move the whole saved list between devices: export to a JSON file, import to merge -->
+                    <div class="settings-field">
+                        <div class="form-label mb-1">Saved Music List</div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportCustomMusic()">Export list</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('importMusicFile').click()">Import list</button>
+                        <input type="file" id="importMusicFile" accept=".json,application/json" hidden onchange="importCustomMusicFile(this.files[0]); this.value='';">
+                        <small class="settings-hint">Back up your saved music or move it to another device. Importing only adds pieces you don’t already have.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dialog-foot">
+            <div class="dialog-foot-links">
+                <a href="https://callum-op.github.io/Piano-Teacher/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+                <button type="button" class="btn btn-sm btn-outline-danger settings-reset-all" onclick="resetSettings()">Reset all settings</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="closeSettings()">Done</button>
+        </div>
+    </dialog>
+
+    <!-- Help & shortcuts. Opened by the Help button or the ? key, closed by Esc. Shown once on first launch.
+         Keep it in step with the real UI: button labels, settings names and the key handlers in script.js. -->
+    <dialog id="help-dialog" class="app-dialog help-dialog" aria-labelledby="help-title">
+        <div class="dialog-head">
+            <h2 id="help-title" class="dialog-title"><i class="bi bi-question-circle"></i> Help &amp; shortcuts</h2>
+            <button type="button" class="btn dialog-close" onclick="closeHelp()" aria-label="Close help" title="Close (Esc)"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <div class="dialog-tabs" role="tablist" aria-label="Help topics">
+            <button type="button" class="dialog-tab active" role="tab" data-tab="start" id="help-tab-start" aria-controls="help-pane-start" aria-selected="true">Getting started</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="shortcuts" id="help-tab-shortcuts" aria-controls="help-pane-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="tips" id="help-tab-tips" aria-controls="help-pane-tips" aria-selected="false" tabindex="-1">Tips</button>
+        </div>
+
+        <div class="dialog-body">
+            <div class="dialog-pane" role="tabpanel" id="help-pane-start" aria-labelledby="help-tab-start">
+                <ol class="help-steps">
+                    <li>
+                        <b>Pick some music.</b>
+                        Choose a preset from the list (type in the search box to find a title or composer), load one of your
+                        saved pieces, or upload a MIDI file.
+                    </li>
+                    <li>
+                        <b>Press Start autoplay.</b>
+                        After a short countdown the notes fall onto the keys that play them:
+                        <span class="help-swatch help-swatch-right">orange</span> for the right hand and
+                        <span class="help-swatch help-swatch-left">blue</span> for the left.
+                    </li>
+                    <li>
+                        <b>Set the pace.</b>
+                        Drag the tempo slider to slow down, and click the tempo value (such as <code>1x</code>) to go back to
+                        normal speed. Skip back or forward, or drag the timeline, to jump to another part.
+                    </li>
+                    <li>
+                        <b>Practise one hand at a time.</b>
+                        Use the <b>Left hand</b> / <b>Right hand</b> buttons to silence a hand, then turn it back on when
+                        you’re ready.
+                    </li>
+                    <li>
+                        <b>Save and share.</b>
+                        Give the piece a title to save it to your list. <b>Export MIDI</b> downloads it for other music apps.
+                    </li>
+                    <li class="help-optional">
+                        <b>Write your own (optional).</b>
+                        Type notes into the hand boxes, or turn on <b>Show Music Editor</b> in Settings to place them on a grid.
+                    </li>
+                </ol>
+            </div>
+
+            <div class="dialog-pane" role="tabpanel" id="help-pane-shortcuts" aria-labelledby="help-tab-shortcuts" hidden>
+                <h3 class="help-group">Keyboard</h3>
+                <dl class="help-keys">
+                    <dt><kbd>Space</kbd></dt><dd>Play or pause (not while typing in a box)</dd>
+                    <dt><kbd>Enter</kbd></dt><dd>In a search box, pick the first match</dd>
+                    <dt><kbd>?</kbd></dt><dd>Open this help</dd>
+                    <dt><kbd>Esc</kbd></dt><dd>Close this help</dd>
+                </dl>
+                <h3 class="help-group">Mouse and touch</h3>
+                <dl class="help-keys">
+                    <dt>Click the tempo value</dt><dd>Reset the tempo to <code>1x</code></dd>
+                    <dt>Hold the stop button</dt><dd>Stop playback (it fills up first, so you don’t stop by accident)</dd>
+                    <dt>Tap a key</dt><dd>Play that note on the on-screen piano</dd>
+                    <dt>Drag the timeline</dt><dd>Jump to any point in the piece</dd>
+                </dl>
+                <h3 class="help-group">Writing notes</h3>
+                <dl class="help-keys">
+                    <dt><code>C4</code>, <code>Fs3</code></dt><dd>A note: letter, <code>s</code> for sharp, then the octave</dd>
+                    <dt><code>_</code></dt><dd>Wait one step (a rest)</dd>
+                    <dt><code>+</code></dt><dd>Play notes together, such as <code>C4+E4+G4</code></dd>
+                </dl>
+                <h3 class="help-group">Music Editor</h3>
+                <dl class="help-keys">
+                    <dt>Tap above a key</dt><dd>Place a note for the chosen hand</dd>
+                    <dt>Drag a note</dt><dd>Move it; drag its top edge to change its length</dd>
+                    <dt>Scroll</dt><dd>Move through the piece</dd>
+                </dl>
+            </div>
+
+            <div class="dialog-pane" role="tabpanel" id="help-pane-tips" aria-labelledby="help-tab-tips" hidden>
+                <ul class="help-tips">
+                    <li><b>Small piano?</b> Turn on <b>Limit Notes to Piano Size</b> in Settings so you only see notes that fit. Use the octave buttons to move the keyboard, or switch on <b>88-Key Extended</b>.</li>
+                    <li><b>Choppy playback?</b> Turn on <b>Performance Mode</b> in Settings.</li>
+                    <li><b>Hard to read?</b> Try <b>High Contrast Mode</b>, the <b>Light</b> theme, or make everything bigger with <b>UI, Text &amp; Button Scale</b>.</li>
+                    <li><b>Learning a hard piece?</b> Slow the tempo right down and practise one hand at a time, then speed up as it gets easier.</li>
+                    <li><b>Messy MIDI file?</b> Turn on <b>Limit MIDI Tracks to 2</b> to skip extra instruments, and leave <b>Auto Sort MIDI Keys</b> on so the notes are split between hands.</li>
+                    <li><b>New device?</b> Use <b>Export list</b> in Settings to back up your saved music, then <b>Import list</b> on the other device.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="dialog-foot">
+            <a href="https://callum-op.github.io/Piano-Teacher/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+            <button type="button" class="btn btn-primary btn-sm" onclick="closeHelp()">Got it</button>
+        </div>
+    </dialog>
     <footer>
     <p>© 2026 Callum O'Prey</p>
     <a href="https://callum-op.github.io/Piano-Teacher/privacy.html" target="_blank">Privacy Policy</a>
@@ -560,7 +721,9 @@
     <!-- Javascript files -->
     <script src="utils.js"></script>
     <script src="hands.js"></script>
+    <script src="dialogs.js"></script>
     <script src="settings.js"></script>
+    <script src="help.js"></script>
     <script src="./midi-upload.js"></script>
     <script src="./script.js"></script>
     <script src="./sort-notes.js"></script>

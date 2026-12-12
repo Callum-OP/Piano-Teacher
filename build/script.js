@@ -1255,8 +1255,8 @@ function updateRangeFill(range) {
     range.style.background = `linear-gradient(to right,
         var(--accent-3) 0%,
         var(--accent-3) ${percent}%,
-        #fff ${percent}%,
-        #fff 100%)`;
+        var(--range-track, #fff) ${percent}%,
+        var(--range-track, #fff) 100%)`;
 }
 updateRangeFill(tempo);
 
@@ -1506,6 +1506,8 @@ function updateTimelineDisplay() {
 // --- Keyboard shortcuts ---
 // Spacebar plays/pauses (or starts) autoplay, unless the user is typing in a field
 document.addEventListener("keydown", (e) => {
+    // Not while Settings or Help is open (Space should press the focused control there, not play/pause)
+    if (typeof isAnyDialogOpen === "function" && isAnyDialogOpen()) return;
     if (e.code === "Space" && !isInteractiveElement(document.activeElement)) {
         e.preventDefault(); // Stop the page from scrolling
         togglePause();
