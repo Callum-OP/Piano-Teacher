@@ -1538,3 +1538,189 @@ html.theme-light .app-dialog kbd {
     border-color: rgba(0, 0, 0, 0.25);
     background: #f4f6f9;
 }
+
+
+/* ==========================================
+   LOOP A SECTION (loop.js)
+   ========================================== */
+/* The timeline sits in a box the loop band is positioned against */
+.timeline-track {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    vertical-align: middle;
+}
+.timeline-track #timeline {
+    position: relative;
+    z-index: 1;
+    margin: 6px 0;
+}
+/* The looped part: a band a little taller than the track, behind it. Its ends are
+   placed where the thumb's centre would be (8px in from each end of the slider). */
+.loop-band {
+    position: absolute;
+    z-index: 0;
+    top: 50%;
+    height: 16px;
+    transform: translateY(-50%);
+    left: calc(8px + (100% - 16px) * var(--loop-a, 0));
+    width: calc((100% - 16px) * (var(--loop-b, 0) - var(--loop-a, 0)));
+    min-width: 8px; /* a short loop in a long piece would otherwise vanish behind the thumb */
+    background: var(--highlightAlt-2);
+    opacity: 0.55;
+    border-left: 2px solid var(--text);
+    border-right: 2px solid var(--text);
+    border-radius: 3px;
+    pointer-events: none;
+}
+.loop-band[hidden] {
+    display: none;
+}
+/* Set but turned off: just an outline */
+.loop-band.is-off {
+    background: transparent;
+    opacity: 0.6;
+    border: 1px dashed var(--text);
+}
+/* Row 3 of the controls card: hidden until a piece is loaded */
+.loop-row {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+body.has-piece .loop-row {
+    display: flex;
+}
+.loop-label {
+    font-weight: 600;
+    font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
+    color: var(--text);
+    white-space: nowrap;
+}
+.loop-label .bi {
+    color: var(--highlightAlt-2);
+    margin-right: 4px;
+}
+.loop-points {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.loop-arrow {
+    color: var(--text-dim);
+    font-size: calc(0.9rem * var(--ui-scale-factor));
+}
+.loop-row .loop-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: calc(32px * var(--ui-scale-factor));
+    padding: 3px 12px !important;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    white-space: nowrap;
+}
+.loop-row .loop-btn:hover:not(:disabled) {
+    border-color: var(--accent-3);
+    color: var(--accent-3);
+}
+.loop-row .loop-btn:disabled {
+    opacity: 0.4;
+}
+/* The A / B badge, then "Set start" or the marked time */
+.loop-letter {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    font-weight: 800;
+    font-size: calc(0.75rem * var(--ui-scale-factor)) !important;
+    background: rgba(255, 255, 255, 0.12);
+}
+.loop-time {
+    font-size: inherit !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+}
+.loop-btn.is-set {
+    border-color: var(--highlightAlt-2);
+}
+.loop-btn.is-set .loop-letter {
+    background: var(--highlightAlt-2);
+    color: #0b1020;
+}
+.loop-btn.is-set .loop-time {
+    color: var(--text);
+    font-weight: 600;
+}
+.loop-row .loop-toggle {
+    min-width: 6.5em;
+    justify-content: center;
+    font-weight: 700;
+}
+.loop-row .loop-toggle.active {
+    background: var(--highlightAlt-2);
+    border-color: var(--highlightAlt-2);
+    color: #0b1020;
+}
+.loop-row .loop-toggle.active:hover {
+    color: #0b1020 !important;
+    filter: brightness(1.1);
+}
+.loop-row .loop-clear {
+    padding: 3px 9px !important;
+}
+.loop-speedup {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 0;
+    padding-left: 2.5em;
+}
+.loop-speedup .form-check-label {
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+    white-space: nowrap;
+}
+.loop-repeats,
+.loop-message {
+    font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+    color: var(--text-dim);
+}
+.loop-repeats:empty {
+    display: none;
+}
+.loop-message[hidden] {
+    display: none;
+}
+/* The message gets a line of its own under the controls */
+.loop-message {
+    flex-basis: 100%;
+    text-align: center;
+}
+html.theme-light .loop-row {
+    border-top-color: rgba(0, 0, 0, 0.1);
+}
+html.theme-light .loop-row .loop-btn {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.2);
+}
+html.theme-light .loop-letter {
+    background: rgba(0, 0, 0, 0.08);
+}
+html.theme-light .loop-row .loop-toggle.active {
+    background: var(--highlightAlt-2);
+    border-color: var(--highlightAlt-2);
+    color: #ffffff;
+}
+html.theme-light .loop-row .loop-toggle.active:hover {
+    color: #ffffff !important;
+}

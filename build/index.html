@@ -292,7 +292,7 @@
                 <!-- Left (tempo) -->
                 <div class="tempo-left text-start d-flex align-items-center gap-3">
                     <label class="form-label text-light mb-0">Tempo</label>
-                    <input class="range" id="tempo" type="range" min="0" max="2" step="0.1" value="1">
+                    <input class="range" id="tempo" type="range" min="0" max="2" step="0.05" value="1">
                     <span class="text-light tempo-reset" id="tempoVal" onclick="resetTempo()" title="Reset tempo to 1x">1x</span>
                 </div>
 
@@ -348,7 +348,11 @@
                 <!-- Center (timeline) -->
                 <div class="transport text-center">
                     <div class="timeline-container">
-                        <input type="range" id="timeline" min="0" max="100" value="0" step="0.1">
+                        <div class="timeline-track">
+                            <!-- Highlights the looped part of the piece (set by loop.js) -->
+                            <div id="loop-band" class="loop-band" aria-hidden="true" hidden></div>
+                            <input type="range" id="timeline" min="0" max="100" value="0" step="0.1" aria-label="Position in the piece">
+                        </div>
                         <div class="timeline-time text-light">
                             <span id="currentTime">0:00</span> / <span id="totalTime">0:00</span>
                         </div>
@@ -364,6 +368,32 @@
                         <label class="form-check-label mb-0" for="toggleExtended">88-Key Extended</label>
                     </div>
                 </div>
+            </div>
+
+            <!-- Row 3: loop a section. Only shown once a piece is loaded (body.has-piece). -->
+            <div class="loop-row" role="group" aria-labelledby="loop-label">
+                <span class="loop-label" id="loop-label"><i class="bi bi-repeat"></i> Loop a section</span>
+                <div class="loop-points">
+                    <button type="button" class="btn btn-sm loop-btn" id="loop-start" onclick="setLoopStartHere()" title="Mark where the part to repeat starts (the current position)">
+                        <span class="loop-letter">A</span><span class="loop-time">Set start</span>
+                    </button>
+                    <i class="bi bi-arrow-right loop-arrow" aria-hidden="true"></i>
+                    <button type="button" class="btn btn-sm loop-btn" id="loop-end" onclick="setLoopEndHere()" title="Mark where the part to repeat ends (the current position), and start looping">
+                        <span class="loop-letter">B</span><span class="loop-time">Set end</span>
+                    </button>
+                </div>
+                <button type="button" class="btn btn-sm loop-btn loop-toggle" id="loop-toggle" onclick="toggleLoop()" aria-pressed="false" disabled title="Turn the loop on or off">
+                    <span class="loop-toggle-text">Loop off</span>
+                </button>
+                <button type="button" class="btn btn-sm loop-btn loop-clear" id="loop-clear" onclick="clearLoopPoints()" disabled title="Clear the loop" aria-label="Clear the loop">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+                <div class="form-check form-switch loop-speedup mb-0" title="Each repeat plays 5% faster, up to normal speed (1x)">
+                    <input class="form-check-input" type="checkbox" id="loop-speedup">
+                    <label class="form-check-label" for="loop-speedup">Speed up each repeat</label>
+                </div>
+                <span id="loop-repeats" class="loop-repeats" aria-live="polite"></span>
+                <span id="loop-message" class="loop-message" role="status" hidden></span>
             </div>
         </div>
         </section>
@@ -701,6 +731,7 @@
                     <li><b>Choppy playback?</b> Turn on <b>Performance Mode</b> in Settings.</li>
                     <li><b>Hard to read?</b> Try <b>High Contrast Mode</b>, the <b>Light</b> theme, or make everything bigger with <b>UI, Text &amp; Button Scale</b>.</li>
                     <li><b>Learning a hard piece?</b> Slow the tempo right down and practise one hand at a time, then speed up as it gets easier.</li>
+                    <li><b>Stuck on one part?</b> While it plays, press <b>A</b> where the part starts and <b>B</b> where it ends, and it repeats until you turn the loop off. Turn on <b>Speed up each repeat</b> to start slow and get 5% faster each time, up to normal speed.</li>
                     <li><b>Messy MIDI file?</b> Turn on <b>Limit MIDI Tracks to 2</b> to skip extra instruments, and leave <b>Auto Sort MIDI Keys</b> on so the notes are split between hands.</li>
                     <li><b>New device?</b> Use <b>Export list</b> in Settings to back up your saved music, then <b>Import list</b> on the other device.</li>
                 </ul>
@@ -726,6 +757,7 @@
     <script src="help.js"></script>
     <script src="./midi-upload.js"></script>
     <script src="./script.js"></script>
+    <script src="./loop.js"></script>
     <script src="./sort-notes.js"></script>
     <script src="./editor.js"></script>
     <script src="./midi-export.js"></script>

@@ -555,6 +555,9 @@ function tick(ts) {
     if (!isPaused) {
         globalTime += delta * tempoScale;
 
+        // Looping a section: past its end, jump back to its start (see loop.js)
+        if (typeof checkLoopWrap === "function" && !isScrubbingTimeline) checkLoopWrap();
+
         // Stop updating if reached the end of music piece
         if (globalTime >= totalDuration && totalDuration > 0) {
             globalTime = totalDuration;
@@ -850,11 +853,13 @@ function executeStop() {
 // Stop audio and any falling notes as well as countdown and reset hero
 function stopAll() {
     document.body.classList.remove("is-playing"); // restore the full visual style when not playing
+    document.body.classList.remove("has-piece"); // hides the loop row until a piece is loaded again
     disableWakeLock(); // No longer need to keep screen open
     activeNotes.forEach(n => n.el && n.el.remove());
     activeNotes.length = 0;
     scheduledNotes.length = 0;
     isPaused = false; globalTime = 0; lastFrameTime = null;
+    if (typeof clearLoopPoints === "function") clearLoopPoints();
     resetCountdown();
     const hero = document.querySelector(".hero");
     hero.classList.remove("hidden");
@@ -914,6 +919,7 @@ function autoPlay() {
     // Drop the most expensive effects (backdrop blur, shadows, key glows) while
     // playing so the animation stays smooth; stopAll() restores them afterwards.
     document.body.classList.add("is-playing");
+    document.body.classList.add("has-piece"); // shows the loop row
 
     // Change to pause button symbol since music is now playing
     setButtonToPause();
@@ -1311,67 +1317,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateRangeFill(e.target);
 
             if (isScrubbingTimeline) {
-                const newTime = (e.target.value / 100) * totalDuration;
-                globalTime = newTime;
-
-                // If scrubbed back from end, restore play/pause button state
-                if (globalTime < totalDuration) {
-                    if (isPaused) {
-                        setButtonToPlay();
-                    } else {
-                        setButtonToPause();
-                    }
-                }
-                
-                // Reset audio triggers and clean up notes
-                stopAllNotes(); // mute audio once, not per note
-                activeNotes.forEach(n => {
-                    const elapsed = globalTime - n.scheduledStart;
-                    if (elapsed < 0 || elapsed >= n.duration) {
-                        if (n.el) n.el.remove();
-                    } else {
-                        n.audioTriggered = false;
-                    }
-                });
-                
-                // Clear falling notes
-                const allNoteDivs = previewLayer.querySelectorAll('.falling-note');
-                allNoteDivs.forEach(div => div.remove());
-
-                // Clear active notes
-                activeNotes.length = 0;
-
-                // Reset ALL scheduled notes based on new timeline position
-                scheduledNotes.forEach(sn => {
-                    const elapsed = globalTime - sn.scheduledStart;
-                    
-                    // If note is in the past
-                    if (elapsed >= sn.duration) {
-                        // Mark as spawned and remove if exists
-                        if (sn.el && document.body.contains(sn.el)) {
-                            sn.el.remove();
-                        }
-                        sn.spawned = true;
-                        sn.audioTriggered = true;
-                    }
-                    // If note is in the future or currently playing
-                    else if (elapsed < sn.duration) {
-                        // Reset spawn flag so it can play again
-                        sn.spawned = false;
-                        sn.audioTriggered = false;
-                        sn.el = null;
-                        
-                        // If it should be visible now, add to active notes
-                        if (elapsed >= 0 && elapsed < sn.duration) {
-                            const existing = activeNotes.find(n => n === sn);
-                            if (!existing) {
-                                activeNotes.push(sn);
-                            }
-                        }
-                    }
-                })
-                updateTimelineDisplay();
-                startLoop(); // render the scrubbed-to position (loop is stopped while paused)
+                seekTo((e.target.value / 100) * totalDuration);
 
                 if (globalTime >= totalDuration) {
                     isPaused = true;
@@ -1454,6 +1400,41 @@ function updateNoteTargets() {
         if (!n.el) return; // Null check
         n.targetTop = calcTargetTop(n.noteName);
     });
+}
+
+// --- Jump to a point in the piece ---
+// Used by dragging the timeline and by looping a section. Clears every falling note,
+// then marks each note as already played (before newTime) or still to come; the tick
+// loop respawns the ones to come, drawing any that are mid-fall at the right height.
+function seekTo(newTime) {
+    globalTime = Math.max(0, Math.min(newTime, totalDuration));
+
+    // If moved back from the end, restore the play/pause button
+    if (globalTime < totalDuration) {
+        if (isPaused) setButtonToPlay();
+        else setButtonToPause();
+    }
+
+    stopAllNotes(); // mute audio once, not per note
+    previewLayer.querySelectorAll('.falling-note').forEach(div => div.remove());
+    activeNotes.length = 0;
+
+    scheduledNotes.forEach(sn => {
+        const elapsed = globalTime - sn.scheduledStart;
+        sn.el = null;
+        if (elapsed >= sn.duration) {
+            // Already played: don't spawn or sound it again
+            sn.spawned = true;
+            sn.audioTriggered = true;
+        } else {
+            // Still to come (or falling now): let tick spawn it again
+            sn.spawned = false;
+            sn.audioTriggered = false;
+        }
+    });
+
+    updateTimelineDisplay();
+    startLoop(); // render the new position (the loop is stopped while paused)
 }
 
 // --- Timeline bar feature ---
