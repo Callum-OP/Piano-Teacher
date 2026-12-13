@@ -519,20 +519,20 @@ function playNotesFromInput(rawInput, hand) {
     const BASEDURATION = 9000;
     // Entries could be several notes at same time, eg: A1+B2+C2
     for (const entry of entries) {
-        // Times delay by how many underscores there are 
-        const underscoreCount = (entry.match(/_/g) || []).length;
-        const delay = underscoreCount > 0 ? 75 * underscoreCount : 50;
-        if (/^_+$/.test(entry)) { timeOffset += delay; continue; } // If entry is just underscores, treat as delay
+        // The wait until the next entry, and how long each note is held (see parseEntry)
+        const { notes, step } = parseEntry(entry);
+        const delay = step > 0 ? 75 * step : 50;
+        if (!notes.length) { timeOffset += delay; continue; } // If entry is just underscores, treat as delay
 
-        // Translate notes into desired input
-        const chordNotes = entry.split("+").map(n => translateNote(n));
         // Notes are the note letter and octave, eg: A1
-        for (const noteName of chordNotes) {
-            // Push into full schedule;
+        for (const n of notes) {
+            const noteName = translateNote(n.token);
+            const held = n.hold > 0 ? 75 * n.hold : delay;
+            // Push into full schedule; "delay" is how long it's held (falling bar and key light)
             scheduledNotes.push({
                 el: null, scheduledStart: timeOffset, duration: BASEDURATION,
                 startTop: -window.innerHeight, targetTop: null, noteHeight: 20,
-                noteName, audioTriggered: false, spawned: false, delay, hand
+                noteName, audioTriggered: false, spawned: false, delay: held, hand
             });
         }
         timeOffset += delay;

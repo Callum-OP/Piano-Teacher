@@ -3,8 +3,47 @@
 function normalise(input) {
     if (!input) return "";
     let normalised = input.replace(/ /g, "_").toUpperCase(); // Change spaces into underscores and change to uppercase
-    const tokens = normalised.match(/([\^v]*[A-G](?:#|S)?\d*_*(?:\+[\^v]*[A-G](?:#|S)?\d*_*)*|_+)/g); // Ensure notes match expected values
+    // A note or chord (a "+" may be followed by just underscores: the wait, see parseEntry), or a rest
+    const tokens = normalised.match(/([\^v]*[A-G](?:#|S)?\d*_*(?:\+(?:[\^v]*[A-G](?:#|S)?\d*_*|_+))*|_+)/g); // Ensure notes match expected values
     return tokens ? tokens.join(",") : ""; // Add comma before letter if not already there
+}
+
+// Read one entry (between commas): which notes start together, how long each is held,
+// and how long until the next entry ("step"), all in underscores.
+//   C4__          C4 held 2, next entry after 2 (as it always was)
+//   C4+E4__       both held 2, next after 2 (as it always was)
+//   C3________+E4__   each note has its own underscores: C3 held 8, E4 held 2; the
+//                 underscores at the very end (E4's) are the wait: next after 2
+//   C3________+__ a "+" with just underscores sets the wait on its own: C3 held 8, next after 2
+//   ___           a rest of 3
+// A note with no underscores of its own is held for the wait.
+function parseEntry(entry) {
+    const members = String(entry || "").split("+").map(m => ({
+        token: m.replace(/_/g, ""),
+        units: (m.match(/_/g) || []).length
+    }));
+    let step = members[members.length - 1].units;
+    const total = members.reduce((sum, m) => sum + m.units, 0);
+    let ownHolds = true;
+    if (step === 0 && total > 0) { step = total; ownHolds = false; } // "C4__+E4": older text, all held for the lot
+    const notes = members.filter(m => m.token).map(m => ({
+        token: m.token,
+        hold: ownHolds && m.units > 0 ? m.units : step
+    }));
+    return { notes, step };
+}
+
+// Write one entry back: the plain form when every note is held for the wait,
+// otherwise each note with its own underscores (and "+__" for the wait if needed)
+function formatEntry(notes, step) {
+    if (!notes.length) return step > 0 ? "_".repeat(step) : "";
+    if (notes.every(n => n.hold === step)) return notes.map(n => n.token).join("+") + "_".repeat(step);
+    // End on a note held for exactly the wait if there is one, so no separate "+__" is needed
+    const fits = notes.findIndex(n => n.hold === step);
+    if (fits !== -1 && notes[notes.length - 1].hold !== step) notes = notes.filter((_, i) => i !== fits).concat(notes[fits]);
+    let str = notes.map(n => n.token + "_".repeat(n.hold)).join("+");
+    if (notes[notes.length - 1].hold !== step) str += "+" + "_".repeat(step);
+    return str;
 }
 
 // Translate notes into the expected format I need
@@ -84,22 +123,19 @@ function limitNotesToRange(input, minPitch, maxPitch) {
     const entries = normalise(input).split(",").map(e => e.trim()).filter(Boolean);
     const out = [];
     for (const entry of entries) {
-        const tail = "_".repeat((entry.match(/_/g) || []).length); // duration
         if (/^_+$/.test(entry)) { out.push(entry); continue; }     // pure rest
-
-        const kept = entry.split("+")
-            .map(tok => tok.replace(/_/g, ""))
-            .filter(Boolean)
-            .filter(tok => {
-                const p = noteToPitch(translateNote(tok));
+        const { notes, step } = parseEntry(entry);
+        const kept = notes
+            .filter(n => {
+                const p = noteToPitch(translateNote(n.token));
                 return p != null && p >= minPitch && p <= maxPitch;
             })
-            .map(tok => transformNote(tok)); // canonical form (e.g. AS5 -> As5)
+            .map(n => ({ token: transformNote(n.token), hold: n.hold })); // canonical form (e.g. AS5 -> As5)
 
         if (kept.length > 0) {
-            out.push(kept.join("+") + tail);
-        } else if (tail) {
-            out.push(tail); // all notes dropped, but preserve the beat as a rest
+            out.push(formatEntry(kept, step));
+        } else if (step > 0) {
+            out.push("_".repeat(step)); // all notes dropped, but preserve the beat as a rest
         }
         // all dropped with no duration -> remove the entry entirely
     }
@@ -171,5 +207,5 @@ function midiToNoteName(midi) {
 
 // Export code for tests
 if (typeof module !== 'undefined') {
-    module.exports = { normalise, translateNote, transformNote, formatTime, durationToUnderscores, midiToNoteName, isValidMusicInput, snapTempo, isInteractiveElement, isPointerDrag, musicMatchesQuery, filterMusic, noteToPitch, pitchToNoteName, limitNotesToRange, selectVoicesToEvict };
+    module.exports = { normalise, parseEntry, formatEntry, translateNote, transformNote, formatTime, durationToUnderscores, midiToNoteName, isValidMusicInput, snapTempo, isInteractiveElement, isPointerDrag, musicMatchesQuery, filterMusic, noteToPitch, pitchToNoteName, limitNotesToRange, selectVoicesToEvict };
 }

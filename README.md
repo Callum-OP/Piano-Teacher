@@ -42,7 +42,7 @@ Press **Edit notes** (under the Hands, Loop and Keys controls; inside **More** o
 
 - **Tap** above a key to add a note for the chosen hand (**Left** / **Right**); you hear it as it lands.
 - **Tap a note** to select it: the toolbar then shows its name, and **Left/Right**, **Length** and the bin change that note. Tap it again to let go.
-- **Drag** a note to move it, or drag its **top edge** to make it longer or shorter (it stops at the next note in that hand, so the hands stay in time). With a mouse, dragging up on empty space draws a long note.
+- **Drag** a note to move it, or drag its **top edge** to make it longer or shorter (notes can overlap freely, in either hand; nothing else moves). With a mouse, dragging up on empty space draws a long note.
 - **Erase** deletes notes you tap. **Undo** / **Redo** cover every change.
 - **Play** (or Space) listens from the line by the keys without leaving the editor; back, forward, stop and the timeline move through the piece.
 - The **⋯** menu has Save to My music, speeding up or slowing down the whole piece, adding or removing a step at the keys line, removing doubled notes, discarding changes and clearing.
@@ -53,6 +53,7 @@ Press **Edit notes** (under the Hands, Loop and Keys controls; inside **More** o
 **Done** keeps your changes loaded, ready to play.
 
 Alternatively, enter notes directly into the input in letter format (`A1`, `Fs3`, etc.), using `_` for rests and `+` to play several notes at once.
+Notes played together can each have their own underscores to be held for different lengths: `C3________+E4__` holds C3 for 8 steps and E4 for 2, and the next note comes after 2 (the underscores at the very end are the wait). `C3________+__` holds C3 for 8 with the next note after 2. With only one set of underscores at the end, everything works as before.
 
 ## Getting started
 

@@ -9,7 +9,7 @@
 
 // In Node (tests) pull helpers from utils; in the browser they are already globals.
 if (typeof module !== "undefined" && typeof require === "function") {
-    var { normalise, translateNote, transformNote, noteToPitch, pitchToNoteName } = require("./utils.js");
+    var { normalise, parseEntry, formatEntry, translateNote, transformNote, noteToPitch, pitchToNoteName } = require("./utils.js");
 }
 
 // =====================================================================
@@ -32,11 +32,9 @@ function parseHandToNotes(str, hand) {
     const notes = [];
     const entries = normalise(str || "").split(",").map(e => e.trim()).filter(Boolean);
     for (const entry of entries) {
-        const units = Math.max(1, (entry.match(/_/g) || []).length);
-        if (!/^_+$/.test(entry)) {
-            entry.split("+").map(t => t.replace(/_/g, "")).filter(Boolean)
-                .forEach(tok => notes.push({ time: T, note: canonicalNote(tok), hand, len: units }));
-        }
+        const parsed = parseEntry(entry);
+        const units = Math.max(1, parsed.step);
+        parsed.notes.forEach(n => notes.push({ time: T, note: canonicalNote(n.token), hand, len: Math.max(1, n.hold) }));
         T += units;
     }
     return { notes, endsAt: T };
@@ -49,30 +47,31 @@ function musicToGrid(left, right) {
     return { notes: L.notes.concat(R.notes), totalUnits: Math.max(L.endsAt, R.endsAt, 1) };
 }
 
-// Serialise one hand's onsets back to a string. Each onset gets its own length in
-// underscores (cut short at the next onset in the hand, as a hand's notes can't
-// overlap in this format), and any silence before the next onset becomes a rest.
+// Serialise one hand's onsets back to a string. Notes starting together share an
+// entry; each keeps its own length (written per note when they differ, see
+// formatEntry), and any silence before the next onset becomes a rest.
 function handString(handNotes) {
     if (!handNotes.length) return "";
     const byTime = new Map();
     handNotes.forEach(n => {
-        if (!byTime.has(n.time)) byTime.set(n.time, { notes: [], len: 1 });
-        const e = byTime.get(n.time);
-        e.notes.push(n.note);
-        e.len = Math.max(e.len, n.len || 1);
+        if (!byTime.has(n.time)) byTime.set(n.time, new Map());
+        const chord = byTime.get(n.time);
+        const len = Math.max(1, n.len || 1);
+        chord.set(n.note, Math.max(chord.get(n.note) || 0, len)); // the same key twice is one note
     });
     const times = [...byTime.keys()].sort((a, b) => a - b);
     let str = "";
     if (times[0] > 0) str += "_".repeat(times[0]); // leading rest (the next entry adds its comma)
     for (let i = 0; i < times.length; i++) {
         const t = times[i];
-        const e = byTime.get(t);
-        const chord = sortNotes(e.notes.slice()).join("+");
+        const chord = byTime.get(t);
+        const members = sortNotes([...chord.keys()]).map(note => ({ token: note, hold: chord.get(note) }));
+        const longest = Math.max(...members.map(m => m.hold));
         const gap = (i + 1 < times.length) ? times[i + 1] - t : Infinity;
-        const len = Math.max(1, Math.min(e.len, gap));
-        const entry = chord + "_".repeat(len);
-        str += (str ? "," : "") + entry;
-        if (gap !== Infinity && gap > len) str += "," + "_".repeat(gap - len); // a rest
+        // Wait for the longest note if the next onset is later (then rest), else just until the next onset
+        const step = gap === Infinity ? longest : Math.min(longest, gap);
+        str += (str ? "," : "") + formatEntry(members, step);
+        if (gap !== Infinity && gap > step) str += "," + "_".repeat(gap - step); // a rest
     }
     return str;
 }
@@ -115,20 +114,10 @@ function noteAt(grid, time, note, hand) {
 // in a hand just stores its trailing length.
 function setNoteLen(grid, note, len) {
     if (!note) return grid;
-    // A note can't run into the next one in its hand: other notes never move,
-    // so the two hands stay in time with each other
-    note.len = Math.max(1, Math.min(len | 0, maxNoteLen(grid, note)));
+    // Any length: notes may overlap others, in either hand; nothing else moves
+    note.len = Math.max(1, Math.min(999, len | 0));
     grid.totalUnits = gridTotalUnits(grid);
     return grid;
-}
-
-// The longest a note can be: up to the next onset in its hand (no limit for the last)
-function maxNoteLen(grid, note) {
-    let next = Infinity;
-    grid.notes.forEach(n => {
-        if (n.hand === note.hand && n.time > note.time && n.time < next) next = n.time;
-    });
-    return next === Infinity ? 999 : next - note.time;
 }
 
 // Scale every note's onset time and length by `factor` (>0), rounding to whole
@@ -251,15 +240,9 @@ function stepsToClock(units) {
 // Each note's length as it plays: the gap to the next note in its hand (that's what
 // the underscores mean), or its own length for the last note of a hand
 function effectiveLengths(grid) {
-    const onsets = { left: [], right: [] };
-    grid.notes.forEach(n => onsets[n.hand] && onsets[n.hand].push(n.time));
-    onsets.left.sort((a, b) => a - b);
-    onsets.right.sort((a, b) => a - b);
     const lens = new Map();
     grid.notes.forEach(n => {
-        const next = (onsets[n.hand] || []).find(t => t > n.time);
-        const own = Math.max(1, n.len || 1);
-        lens.set(n, next != null ? Math.min(own, next - n.time) : own);
+        lens.set(n, Math.max(1, n.len || 1)); // every note keeps its own length
     });
     return lens;
 }
@@ -669,11 +652,8 @@ function editorChangeLength(delta) {
     const sel = EDITOR.selected;
     if (sel) {
         const cur = effectiveLengths(EDITOR.grid).get(sel);
-        const next = Math.max(1, Math.min(cur + delta, maxNoteLen(EDITOR.grid, sel)));
-        if (next === cur) {
-            if (delta > 0) editorStatus("It reaches the next note in this hand. Move that note first.");
-            return;
-        }
+        const next = Math.max(1, Math.min(999, cur + delta));
+        if (next === cur) return;
         editorChange(() => setNoteLen(EDITOR.grid, sel, next));
         EDITOR.defaultLen = next;
     } else {
@@ -1347,7 +1327,7 @@ if (typeof document !== "undefined") {
 if (typeof module !== "undefined") {
     module.exports = {
         parseHandToNotes, musicToGrid, gridToMusic, gridTotalUnits,
-        hasNote, toggleNote, noteAt, setNoteLen, maxNoteLen, moveNote, changeNoteHand,
+        hasNote, toggleNote, noteAt, setNoteLen, moveNote, changeNoteHand,
         replaceHandFromText, unreadableNoteText,
         insertColumn, deleteColumn, pitchRangeToRows, isBlackPitch, pianoLayout, keyAtX,
         scaleGrid, deleteDuplicateNotes,

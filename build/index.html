@@ -284,7 +284,8 @@
             </div>
             <p class="editor-text-format" id="editor-text-format">
                 Letter and octave, e.g. <code>C4</code>, <code>Fs3</code> for F&#9839;3 &middot; commas between notes &middot;
-                each <code>_</code> holds a step &middot; an entry of just <code>_</code> is a rest &middot; <code>+</code> plays notes together
+                each <code>_</code> holds a step &middot; an entry of just <code>_</code> is a rest &middot; <code>+</code> plays notes together &middot;
+                in <code>C3________+E4__</code> C3 is held for 8 and E4 for 2, and the next note comes after 2
             </p>
         </section>
     </main>
@@ -360,7 +361,9 @@
 
             <!-- Write notes -->
             <div class="dialog-pane" role="tabpanel" id="library-pane-write" aria-labelledby="library-tab-write" hidden>
-                <p class="library-text">Type notes as letter and octave, such as <code>C4</code> or <code>Fs3</code> (<code>s</code> for sharp). Separate notes with commas, use <code>_</code> to wait a step and <code>+</code> to play notes together.</p>
+                <p class="library-text">Type notes as letter and octave, such as <code>C4</code> or <code>Fs3</code> (<code>s</code> for sharp). Separate notes with commas, use <code>_</code> to wait a step and <code>+</code> to play notes together.
+                    Notes played together can each have their own <code>_</code> to be held for different lengths: in <code>C3________+E4__</code>
+                    C3 is held for 8 steps and E4 for 2, and the next note comes after 2 (<code>C3________+__</code> does the same without E4).</p>
                 <div class="library-notes">
                     <label for="noteInputLeft" class="form-label">Left hand</label>
                     <input type="text" id="noteInputLeft" class="form-control" placeholder="e.g. C3,E3_F3+G3__">

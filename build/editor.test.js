@@ -126,7 +126,7 @@ test('setNoteLen on the last note sets its trailing length and clamps to >= 1', 
     expect(g.notes[0].len).toBe(1);
 });
 
-test('setNoteLen stops at the next note in the hand, and never moves other notes', () => {
+test('setNoteLen gives a note any length, overlapping the next, and never moves other notes', () => {
     const g = {
         notes: [
             { time: 0, note: 'C4', hand: 'right', len: 2 },
@@ -137,10 +137,12 @@ test('setNoteLen stops at the next note in the hand, and never moves other notes
     expect(gridToMusic(g).right).toBe('C4__,__,D4__');   // C4, a rest, then D4
     setNoteLen(g, g.notes[0], 3);
     expect(gridToMusic(g).right).toBe('C4___,_,D4__');
-    setNoteLen(g, g.notes[0], 9);                         // only room for 4
-    expect(g.notes[0].len).toBe(4);
-    expect(gridToMusic(g).right).toBe('C4____,D4__');
+    setNoteLen(g, g.notes[0], 9);                         // held on past D4
+    expect(g.notes[0].len).toBe(9);
+    expect(gridToMusic(g).right).toBe('C4_________+____,D4__');
     expect(g.notes.map(n => n.time)).toEqual([0, 4, 2]);  // nothing moved
+    const back = musicToGrid('', gridToMusic(g).right);
+    expect(back.notes.map(n => [n.note, n.time, n.len])).toEqual([['C4', 0, 9], ['D4', 4, 2]]);
 });
 
 test('a short note followed by silence keeps its length through a round trip', () => {
@@ -151,12 +153,60 @@ test('a short note followed by silence keeps its length through a round trip', (
     expect(gridToMusic(g).right).toBe('C4_,___,E4__');
 });
 
-test('a note squeezed by a later one is cut short, and gets its length back when that one moves', () => {
+test('adding a note never changes the length of notes around it', () => {
     const g = musicToGrid('', 'C4____');
-    toggleNote(g, 2, 'E4', 'right', 1);
-    expect(effectiveLengths(g).get(g.notes[0])).toBe(2);
-    moveNote(g, g.notes[1], 6, 'E4', 'right');
-    expect(effectiveLengths(g).get(g.notes[0])).toBe(4);
+    toggleNote(g, 0, 'E4', 'right', 2);     // same moment, same hand: a chord of different lengths
+    toggleNote(g, 2, 'G4', 'right', 1);     // inside C4's length
+    const lens = effectiveLengths(g);
+    expect(g.notes.map(n => lens.get(n))).toEqual([4, 2, 1]);
+    const text = gridToMusic(g).right;
+    expect(text).toBe('C4____+E4__,G4_');
+    const back = musicToGrid('', text);
+    expect(back.notes.map(n => [n.note, n.time, n.len]).sort()).toEqual([['C4', 0, 4], ['E4', 0, 2], ['G4', 2, 1]]);
+});
+
+describe('each note can have its own underscores', () => {
+    const { parseEntry, formatEntry, normalise } = require('./utils.js');
+
+    test('one set of underscores at the end works as it always has', () => {
+        expect(parseEntry('C4__')).toEqual({ notes: [{ token: 'C4', hold: 2 }], step: 2 });
+        expect(parseEntry('C4+E4+G4___')).toEqual({ notes: [{ token: 'C4', hold: 3 }, { token: 'E4', hold: 3 }, { token: 'G4', hold: 3 }], step: 3 });
+        expect(parseEntry('___')).toEqual({ notes: [], step: 3 });
+    });
+
+    test('a note\'s own underscores are how long it is held; the ones at the end are the wait', () => {
+        expect(parseEntry('C3________+E4__')).toEqual({ notes: [{ token: 'C3', hold: 8 }, { token: 'E4', hold: 2 }], step: 2 });
+        expect(parseEntry('C3________+E4')).toEqual({ notes: [{ token: 'C3', hold: 8 }, { token: 'E4', hold: 8 }], step: 8 });
+    });
+
+    test('"+" then just underscores sets the wait for a note held longer', () => {
+        expect(parseEntry('C3________+__')).toEqual({ notes: [{ token: 'C3', hold: 8 }], step: 2 });
+        expect(normalise('c3________+__,e4')).toBe('C3________+__,E4');
+    });
+
+    test('writing an entry uses the plain form whenever it can', () => {
+        expect(formatEntry([{ token: 'C4', hold: 2 }, { token: 'E4', hold: 2 }], 2)).toBe('C4+E4__');
+        expect(formatEntry([{ token: 'C3', hold: 8 }, { token: 'E4', hold: 2 }], 2)).toBe('C3________+E4__');
+        expect(formatEntry([{ token: 'C3', hold: 8 }], 2)).toBe('C3________+__');
+        expect(formatEntry([], 3)).toBe('___');
+    });
+
+    test('every built-in piece reads exactly as before', () => {
+        const pieces = require('./music.json');
+        const list = Array.isArray(pieces) ? pieces : (pieces.music || pieces.pieces || []);
+        expect(list.length).toBeGreaterThan(0);
+        for (const piece of list) {
+            for (const hand of ['left', 'right']) {
+                const text = normalise(piece[hand] || '');
+                for (const entry of text.split(',').filter(Boolean)) {
+                    const units = (entry.match(/_/g) || []).length;
+                    const { notes, step } = parseEntry(entry);
+                    expect(step).toBe(units);
+                    notes.forEach(n => expect(n.hold).toBe(units));
+                }
+            }
+        }
+    });
 });
 
 test('moveNote relocates a note in time, pitch and hand', () => {
