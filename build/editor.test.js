@@ -191,9 +191,9 @@ describe('each note can have its own underscores', () => {
         expect(formatEntry([], 3)).toBe('___');
     });
 
-    test('every built-in piece reads exactly as before', () => {
-        const pieces = require('./music.json');
-        const list = Array.isArray(pieces) ? pieces : (pieces.music || pieces.pieces || []);
+    test('pieces written before per-note lengths read exactly as before', () => {
+        // The original text of 11 built-in pieces, kept unchanged (separate-hands.fixture.json)
+        const list = require('./separate-hands.fixture.json');
         expect(list.length).toBeGreaterThan(0);
         for (const piece of list) {
             for (const hand of ['left', 'right']) {
@@ -205,6 +205,16 @@ describe('each note can have its own underscores', () => {
                     notes.forEach(n => expect(n.hold).toBe(units));
                 }
             }
+        }
+    });
+
+    test('every built-in piece comes back unchanged through the editor', () => {
+        // A note written twice in the same chord counts once (the editor keeps one)
+        const sig = (g) => [...new Set(g.notes.map(n => `${n.time}:${n.note}:${n.len}:${n.hand}`))].sort().join(' ');
+        for (const piece of require('./music.json')) {
+            const grid = musicToGrid(piece.left, piece.right);
+            const out = gridToMusic(grid);
+            expect(sig(musicToGrid(out.left, out.right))).toBe(sig(grid));
         }
     });
 });

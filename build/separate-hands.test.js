@@ -2,6 +2,8 @@
 const { separateHands, sortGridIntoHands } = require('./separate-hands.js');
 const { musicToGrid, gridToMusic } = require('./editor.js');
 const music = require('./music.json');
+// The 11 fair pieces' hands as they were before the new sort touched any of them
+const originals = require('./separate-hands.fixture.json');
 
 // Strip the hands, sort, and list the notes that came back in a different hand
 function wrongHands(left, right) {
@@ -51,10 +53,10 @@ describe('sorting a grid', () => {
     });
 });
 
-// Regression guard. The built-in pieces' own hands are the answer key. Many of them
-// were first sorted by the older sort, so for those the key just repeats its output;
-// these 11 were not, so they're the fair test. Never lower these numbers to make a
-// change pass: a change to the sort must keep (or beat) them.
+// Regression guard. The answer key is the original hands of the 11 built-in pieces
+// that weren't sorted by a program (kept in separate-hands.fixture.json, as the
+// built-in copies have since been tidied with this sort). Never lower this number to
+// make a change pass: a change to the sort must keep (or beat) it.
 const FAIR = ['Rêverie', 'Gnossienne No. 1', 'Nocturne in E‑flat major', 'Prelude in E Minor', 'Canon in D major',
     'Turkish March', 'Gymnopédie No. 1', 'Ballade in G No. 1', 'Fantasie-Impromptu in C# minor', 'Hungarian Dance No. 5', 'Für Elise'];
 
@@ -71,12 +73,21 @@ function agreement(pieces) {
 
 describe('agreement with the built-in pieces', () => {
     test('the fair pieces: at least 95.5% of notes in the same hand (the older sort: 88.9%)', () => {
-        const pieces = music.filter(p => FAIR.includes(p.title));
+        const pieces = originals.filter(p => FAIR.includes(p.title));
         expect(pieces.length).toBe(FAIR.length);
         expect(agreement(pieces)).toBeGreaterThanOrEqual(0.955);
     });
 
-    test('all pieces: at least 96.3% (the older sort: 96.3%)', () => {
-        expect(agreement(music)).toBeGreaterThanOrEqual(0.963);
+    // These 15 built-in pieces were sorted in full by this sort. If a change to the sort
+    // would sort them differently, this says so: check the change is an improvement,
+    // then re-sort them too.
+    test('the fully sorted built-in pieces are still sorted the same way', () => {
+        const SORTED = ['Clair de lune', 'In the Hall of the Mountain King', 'Hungarian Rhapsody No. 2', 'Liebestraum No. 3',
+            'Funeral March, Piano Sonata No. 2', 'Moonlight Sonata (III. Presto agitato)', 'Symphony No. 5 in C minor', 'Ode to Joy',
+            'Flight of the Bumblebee', 'The Entertainer', 'The Fair, Etude-Tableaux in E\u2011flat major',
+            'Oriental March, Études-Tableaux in D major', 'Prelude in C sharp minor', 'Prelude in G minor, Alla marcia', 'Fantasia in D minor'];
+        const pieces = music.filter(p => SORTED.includes(p.title));
+        expect(pieces.length).toBe(SORTED.length);
+        expect(agreement(pieces)).toBe(1);
     });
 });
