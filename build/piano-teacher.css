@@ -32,6 +32,12 @@
 
     /* Global scale factor multiplier */
     --ui-scale-factor: 1.0;
+
+    /* Room kept clear of the camera cutout and any system bars on phones. env() is the
+       standard value; the --safe-area-inset-* variables are set by Capacitor on Android,
+       where older WebViews report env() as 0. Both are 0 on desktop. */
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
 /* ==========================================
@@ -1277,7 +1283,7 @@ html.theme-light .library-editor-link {
 /* Transient "no music loaded" toast */
 .no-music-toast {
     position: fixed;
-    top: 20px;
+    top: calc(20px + var(--safe-top));
     left: 50%;
     transform: translateX(-50%) translateY(-10px);
     z-index: 10001;
@@ -2223,6 +2229,9 @@ html.theme-light .loop-group .loop-toggle.active:hover {
    ========================================== */
 body {
     margin: 0;
+    /* No side padding: the system bars are hidden on Android, and a punch-hole camera
+       only reaches into the page's own 24px margin, so both sides keep the same width. */
+    padding: var(--safe-top) 0 var(--safe-bottom);
 }
 .app-main {
     /* A size container whose em follows the text-size setting, so the container
