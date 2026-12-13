@@ -2420,7 +2420,35 @@ body.notes-falling .now-playing:focus-within {
 }
 .stage .countdown {
     top: 42%;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+    transform: translate(-50%, -50%);
+    /* A dark pill so it reads over any part of the scene and over falling notes */
+    padding: 0.3em 0.95em;
+    border-radius: 999px;
+    background: rgba(8, 7, 13, 0.8);
+    border: 2px solid var(--highlight-2);
+    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
+    color: #ffffff !important;
+    font-size: calc(clamp(15px, 3vw, 22px) * var(--ui-scale-factor));
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-shadow: none;
+}
+.countdown .countdown-num {
+    display: inline-block;
+    min-width: 0.7em;
+    margin-left: 0.1em;
+    text-align: center;
+    vertical-align: -0.12em;
+    font-size: 1.6em !important; /* beats the global span size */
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--highlight-2);
+    animation: countdown-pop 0.35s ease-out;
+}
+@keyframes countdown-pop {
+    from { transform: scale(1.5); opacity: 0.3; }
+    to { transform: scale(1); opacity: 1; }
 }
 
 /* Piano straight under the stage, with an accent line where notes land */

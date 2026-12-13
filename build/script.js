@@ -826,7 +826,7 @@ function setTempo(scale) { tempoScale = Number(scale); }
 
 // Stop button functionality
 let holdTimer = null;
-let holdDuration = 1000; // Time required to hold in milliseconds (1 second)
+let holdDuration = 600; // Time required to hold in milliseconds (0.6 seconds)
 let startTime = null;
 function startHold() {
     // Prevent duplicate triggers
@@ -1164,20 +1164,29 @@ function startCountdown() {
     countdownPaused = false;
     // Update countdown html text
     countdown.style.display = "block";
-    countdown.textContent = `Starting in ${countdownSeconds}...`;
+    showCountdownNumber(countdown, countdownSeconds);
 
      // Keep counting down until 0
     countdownInterval = setInterval(() => {
         if (countdownPaused) return;
             countdownSeconds--;
         if (countdownSeconds > 0) {
-            countdown.textContent = `Starting in ${countdownSeconds}...`;
+            showCountdownNumber(countdown, countdownSeconds);
         } else {
             clearInterval(countdownInterval);
             countdownInterval = null;
             countdown.style.display = "none";
         }
     }, 1000);
+}
+
+// "Starting in 5": a big number in its own span, rebuilt each second so it pops in again
+function showCountdownNumber(countdown, seconds) {
+    countdown.textContent = "Starting in ";
+    const num = document.createElement("span");
+    num.className = "countdown-num";
+    num.textContent = String(seconds);
+    countdown.appendChild(num);
 }
 
 // Pause countdown
