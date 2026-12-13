@@ -322,7 +322,7 @@
 
             <!-- Phones only: folds tempo, volume and the practice bar away to give the notes more room -->
             <button type="button" class="btn controls-toggle" id="controls-toggle" onclick="toggleMoreControls()"
-                aria-expanded="false" aria-controls="practice-bar" title="Tempo, volume, hands, loop and octave">
+                aria-expanded="false" aria-controls="practice-bar" aria-label="More controls" title="Tempo, volume, hands, loop and octave">
                 <i class="bi bi-sliders"></i><span class="controls-toggle-text">More</span>
             </button>
 
@@ -339,7 +339,7 @@
             <div class="transport-sliders">
                 <div class="slider-group">
                     <label class="slider-label" for="tempo">Tempo</label>
-                    <input class="range" id="tempo" type="range" min="0" max="2" step="0.05" value="1">
+                    <input class="range" id="tempo" type="range" aria-label="Tempo" min="0" max="2" step="0.05" value="1">
                     <span class="tempo-reset" id="tempoVal" onclick="resetTempo()" title="Reset tempo to 1x">1x</span>
                 </div>
                 <div class="slider-group">

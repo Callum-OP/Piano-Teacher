@@ -1104,8 +1104,15 @@ body.high-contrast .black-key.active .label {
 }
 @media (max-width: 500px) {
     /* (.app-dialog prefix so these win over the base tab rules further down) */
-    .app-dialog .dialog-tabs { padding: 0 8px; gap: 0; }
-    .app-dialog .dialog-tab { padding: 8px 7px; font-size: calc(0.85rem * var(--ui-scale-factor)); }
+    .app-dialog .dialog-tabs { padding: 0 6px; gap: 0; flex-wrap: wrap; } /* a second row of tabs rather than hidden ones */
+    .app-dialog .dialog-tab {
+        flex: 1 1 auto;
+        padding: 8px 5px;
+        white-space: normal;
+        text-align: center;
+        line-height: 1.15;
+        font-size: calc(0.85rem * var(--ui-scale-factor));
+    }
 }
 .app-dialog::backdrop {
     background: rgba(0, 0, 0, 0.6);
@@ -1182,7 +1189,8 @@ body.high-contrast .black-key.active .label {
     outline-offset: -2px;
 }
 .dialog-body {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0; /* the body scrolls, so the title and footer always stay in view */
     overflow-y: auto;
     padding: 16px 20px;
     font-size: calc(0.95rem * var(--ui-scale-factor));
@@ -1253,6 +1261,7 @@ body.high-contrast .black-key.active .label {
     color: var(--accent-3);
 }
 .dialog-foot {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1270,6 +1279,14 @@ body.high-contrast .black-key.active .label {
     padding: 6px 20px;
 }
 @media (max-width: 500px) {
+    /* Settings keeps one height across its tabs by filling the screen, rather than by a
+       minimum content height that would push its footer off short screens */
+    .settings-dialog { height: calc(100vh - 24px); height: calc(100dvh - 24px); max-height: 640px; }
+    .settings-dialog .dialog-body { min-height: 0; }
+    /* Narrow screens: tighter footer, with the links on one line above the buttons if they can't share it */
+    .app-dialog .dialog-foot { padding: 8px 14px 10px; gap: 6px 10px; flex-wrap: wrap; }
+    .app-dialog .dialog-foot-links { gap: 4px 10px; }
+    .app-dialog .dialog-foot .btn-primary { padding: 5px 16px; margin-left: auto; }
     .help-keys { grid-template-columns: 1fr; gap: 0 0; }
     .help-keys dd { margin-bottom: 8px; }
 }
@@ -1544,6 +1561,10 @@ body {
     margin: 0;
 }
 .app-main {
+    /* A size container whose em follows the text-size setting, so the container
+       queries further down react to bigger text as well as to narrower screens */
+    container: app / inline-size;
+    font-size: calc(1rem * var(--ui-scale-factor));
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -1551,6 +1572,11 @@ body {
     max-width: 1280px;
     margin: 0 auto;
     padding: 0 24px 24px;
+}
+
+/* Everything inside keeps the normal text size (only the container's em changes) */
+.app-main > * {
+    font-size: 1rem;
 }
 
 /* --- Top bar --- */
@@ -2355,7 +2381,7 @@ body .transport-btn.transport-play {
     body .stage {
         flex: 1 1 auto;
         height: auto;
-        min-height: 120px;
+        min-height: 60px;
     }
     body .stage-card .editor-overlay {
         flex: 1 1 auto;
@@ -2364,7 +2390,7 @@ body .transport-btn.transport-play {
     }
     /* When open, the practice controls scroll inside themselves on short screens */
     body .practice-bar {
-        max-height: 45vh;
+        max-height: 36vh;
         overflow-y: auto;
     }
     body > footer,
@@ -2511,17 +2537,56 @@ body .transport-btn.transport-play {
         flex: 1 1 0;
         min-width: 0;
     }
+    /* Tempo has its word and speed beside it, so it gets a bigger share */
+    body .transport-sliders .slider-group:first-child {
+        flex-grow: 1.4;
+    }
     body .transport-sliders .range {
-        flex: 1 1 auto;
+        flex: 1 1 0;
         min-width: 0;
-        width: auto;
+        width: 0; /* share the space that's left, rather than a fixed slider width */
     }
     body .practice-bar {
         display: none;
     }
     body.controls-open .practice-bar {
         display: flex;
+        flex-wrap: nowrap; /* when it's taller than its space it scrolls, rather than wrapping into a second column */
         padding: 8px 10px;
+    }
+    /* Very narrow (or big text): More is just its icon, and the play buttons
+       sit centred beside it so nothing runs off the edge */
+    @container app (max-width: 21em) {
+        body .transport-bar {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                "time time"
+                "buttons more"
+                "sliders sliders";
+        }
+        body .transport-buttons {
+            justify-self: center;
+        }
+        body .controls-toggle-text {
+            display: none;
+        }
+        body .controls-toggle {
+            padding: 6px 9px !important;
+        }
+        body .practice-group,
+        body .practice-group:first-child {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        body .practice-group > .practice-label {
+            text-align: center;
+        }
+        /* The speed beside it says what the slider is (it keeps its spoken name) */
+        body .transport-sliders .slider-label {
+            display: none;
+        }
+        body .practice-controls {
+            grid-column: 1;
+        }
     }
     /* More panel: labels in a column on the left, each row of controls centred
        in the space beside them */
@@ -2557,6 +2622,9 @@ body .transport-btn.transport-play {
         justify-content: center;
         gap: 8px;
     }
+    body .practice-keyboard {
+        margin-left: 0;
+    }
     body .practice-keyboard .practice-row {
         gap: 20px;
     }
@@ -2573,7 +2641,7 @@ body .transport-btn.transport-play {
    of controls fill the screen exactly. Hands, Loop and Keys open from More just below
    that, off the bottom of the screen: scroll down to use them, back up to watch.
    They can stay open, and the stage keeps its full height. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (max-height: 600px) and (max-width: 900px) {
     html {
         height: 100%;
     }
@@ -2835,22 +2903,62 @@ body .transport-btn.transport-play {
         max-width: none;
     }
 }
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
-    /* Narrow landscape screens: give the timeline room */
-    body .transport-sliders .slider-label {
-        display: none;
+@media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (max-height: 600px) and (max-width: 900px) {
+    /* Narrower (or bigger text): drop the Tempo word and shorten the sliders */
+    @container app (max-width: 47em) {
+        body .transport-sliders .slider-label {
+            display: none;
+        }
+        body .transport-sliders .range {
+            width: calc(54px * var(--ui-scale-factor));
+        }
+        body .transport-bar {
+            gap: 0 8px;
+        }
     }
-    body .transport-sliders .range {
-        width: calc(54px * var(--ui-scale-factor));
+    /* Narrower still: the mute button stays, its slider goes */
+    @container app (max-width: 43em) {
+        body:not(.controls-open) #volume {
+            display: none;
+        }
     }
-    body .transport-bar {
-        gap: 0 8px;
-    }
-}
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
-    /* Very narrow: the mute button stays, its slider goes */
-    body #volume {
-        display: none;
+    /* Too narrow for the sliders at all: tempo and volume move into More,
+       as a row under the play controls */
+    @container app (max-width: 37.5em) {
+        body .transport-bar {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-areas:
+                "buttons time more"
+                "sliders sliders sliders";
+        }
+        body:not(.controls-open) .transport-sliders {
+            display: none;
+        }
+        body.controls-open .transport-bar {
+            height: auto;
+        }
+        body.controls-open .transport-sliders {
+            grid-column: 1 / -1; /* the whole width, under the play controls */
+            justify-self: stretch;
+            width: 100%;
+            gap: 16px;
+            justify-content: space-between;
+            margin-top: 4px;
+            padding: 6px 0 4px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        body.controls-open .transport-sliders .slider-group {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+        body.controls-open .transport-sliders {
+            min-width: 0;
+        }
+        body.controls-open .transport-sliders .range {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: 0; /* grow into the row, rather than pushing it wider */
+        }
     }
 }
 
@@ -2933,5 +3041,34 @@ body .transport-btn.transport-play {
     .library-item {
         padding: 8px 12px;
         font-size: calc(1rem * var(--ui-scale-factor));
+    }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+    /* Small phones held sideways: the pop-up's title shrinks to its icon so the
+       tabs fit beside it (the words stay for screen readers) */
+    .app-dialog .dialog-title {
+        font-size: 0;
+        padding-right: 2px;
+    }
+    .app-dialog .dialog-title .bi {
+        font-size: calc(1.15rem * var(--ui-scale-factor));
+        margin-right: 0;
+    }
+    .app-dialog .dialog-tab {
+        padding: 9px 7px 7px;
+        white-space: normal;
+        line-height: 1.15;
+    }
+}
+@media (max-height: 600px) {
+    /* Short screens: Settings can't spare a fixed minimum for its content */
+    .settings-dialog .dialog-body {
+        min-height: 0;
+    }
+}
+@media (max-height: 500px) and (max-width: 600px) {
+    /* The very smallest: a little more width, so the tabs still fit */
+    .app-dialog {
+        width: calc(100vw - 40px);
     }
 }
