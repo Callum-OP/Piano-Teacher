@@ -1579,6 +1579,57 @@ body.high-contrast .black-key.active .label {
     font-weight: 900 !important;
 }
 
+/* LIGHT HIGH CONTRAST: High Contrast Mode with the Light theme. Black on plain
+   white, firm black outlines, and darker accents so coloured text stays readable. */
+html.theme-light.high-contrast,
+html.theme-light.high-contrast body {
+    background-color: #ffffff !important;
+    background-image: none !important;
+}
+html.theme-light body.high-contrast {
+    --background: #ffffff;
+    --text: #000000;
+    --text-dim: #262626;
+    --accent: #f0a000;
+    --accent-2: #e09000;
+    --accent-3: #8f4700;
+    --accent-glow: rgba(143, 71, 0, 0.35);
+    --danger: #c00000;
+    --danger-hover: #a00000;
+    --danger-glow: rgba(192, 0, 0, 0.35);
+
+    --highlight: #f0a000;
+    --highlight-2: #a85400;
+    --highlightAlt: #1a9be0;
+    --highlightAlt-2: #0068a8;
+
+    --card: #ffffff;
+    --card-2: #ececec;
+    --range-track: #7a7a7a;
+}
+/* The stage keeps its night-sky art, so text over it keeps the bright colours */
+html.theme-light body.high-contrast .stage {
+    --accent-3: #ff9100;
+    --highlight-2: #ffb800;
+    --highlightAlt-2: #00f0ff;
+}
+html.theme-light body.high-contrast .stage-card,
+html.theme-light body.high-contrast .transport-bar,
+html.theme-light body.high-contrast .practice-bar,
+html.theme-light body.high-contrast .app-dialog {
+    border: 2px solid #000000 !important;
+    box-shadow: none !important;
+}
+html.theme-light body.high-contrast .form-control {
+    border: 2px solid #000000 !important;
+}
+html.theme-light body.high-contrast .white-key.active.right-hand {
+    background-color: #f0a000 !important;
+}
+html.theme-light body.high-contrast .white-key.active.left-hand {
+    background-color: #1a9be0 !important;
+}
+
 /* ==========================================
    SETTINGS SECTIONS, HINTS & CONTROLS
    ========================================== */
@@ -1941,7 +1992,7 @@ html:has(body.reduce-motion) {
 }
 
 /* ==========================================
-   LIGHT THEME (on <html>; not applied while high contrast is on)
+   LIGHT THEME (on <html>; with High Contrast Mode, see LIGHT HIGH CONTRAST)
    ========================================== */
 html.theme-light {
     --background: #eef1f6;

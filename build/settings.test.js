@@ -65,13 +65,25 @@ test('applySettings shows the scale as a percentage and disables buttons at the 
 //------------------------
 // Theme and reduce motion
 
-test('the light theme goes on <html>, and high contrast overrides it', () => {
+test('the light theme goes on <html>, and high contrast keeps it (light high contrast)', () => {
     applySettings({ ...defaultSettings, theme: 'light' });
     expect(document.documentElement.classList.contains('theme-light')).toBe(true);
+    expect(document.documentElement.classList.contains('high-contrast')).toBe(false);
     expect(document.getElementById('theme-light').checked).toBe(true);
 
     applySettings({ ...defaultSettings, theme: 'light', highContrast: true });
+    expect(document.documentElement.classList.contains('theme-light')).toBe(true);
+    expect(document.documentElement.classList.contains('high-contrast')).toBe(true);
+    expect(document.body.classList.contains('high-contrast')).toBe(true);
+
+    applySettings({ ...defaultSettings, theme: 'dark', highContrast: true });
     expect(document.documentElement.classList.contains('theme-light')).toBe(false);
+    expect(document.documentElement.classList.contains('high-contrast')).toBe(true);
+});
+
+test('Lower Piano and Classic Play Controls are on by default', () => {
+    expect(defaultSettings.lowerPiano).toBe(true);
+    expect(defaultSettings.classicControls).toBe(true);
 });
 
 test('an unknown theme value is treated as dark', () => {

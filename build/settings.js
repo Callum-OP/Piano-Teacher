@@ -12,8 +12,8 @@ const defaultSettings = {
     performanceMode: false,
     useFormalTitles: false,
     reduceMotion: false,
-    lowerPiano: false,
-    classicControls: false,
+    lowerPiano: true,
+    classicControls: true,
     theme: "dark"
 };
 
@@ -90,17 +90,19 @@ function applySettings(settings) {
     if (toggleRM) toggleRM.checked = !!settings.reduceMotion;
     document.body.classList.toggle("reduce-motion", !!settings.reduceMotion);
 
-    // Theme. High contrast has its own colours, so it wins over the light theme.
+    // Theme. High contrast follows it: dark or light high contrast.
     const theme = settings.theme === "light" ? "light" : "dark";
     const themeRadio = document.getElementById("theme-" + theme);
     if (themeRadio) themeRadio.checked = true;
     // On <html>, not <body>, because the page background is painted on both.
-    document.documentElement.classList.toggle("theme-light", theme === "light" && !settings.highContrast);
+    document.documentElement.classList.toggle("theme-light", theme === "light");
 
     // Toggle high contrast mode
     const toggleHC = document.getElementById("toggle-high-contrast");
     if (toggleHC) toggleHC.checked = settings.highContrast;
     document.body.classList.toggle("high-contrast", settings.highContrast);
+    // Also on <html>, so light high contrast can repaint the page background there
+    document.documentElement.classList.toggle("high-contrast", !!settings.highContrast);
 
     // Toggle performance mode
     const togglePerf = document.getElementById("toggle-performance");
