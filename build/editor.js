@@ -49,8 +49,9 @@ function musicToGrid(left, right) {
     return { notes: L.notes.concat(R.notes), totalUnits: Math.max(L.endsAt, R.endsAt, 1) };
 }
 
-// Serialise one hand's onsets back to a string. For each onset the underscores are
-// the gap to the next onset (absorbing rests); the last onset uses its own length.
+// Serialise one hand's onsets back to a string. Each onset gets its own length in
+// underscores (cut short at the next onset in the hand, as a hand's notes can't
+// overlap in this format), and any silence before the next onset becomes a rest.
 function handString(handNotes) {
     if (!handNotes.length) return "";
     const byTime = new Map();
@@ -62,13 +63,16 @@ function handString(handNotes) {
     });
     const times = [...byTime.keys()].sort((a, b) => a - b);
     let str = "";
-    if (times[0] > 0) str += "_".repeat(times[0]); // leading rest
+    if (times[0] > 0) str += "_".repeat(times[0]); // leading rest (the next entry adds its comma)
     for (let i = 0; i < times.length; i++) {
         const t = times[i];
         const e = byTime.get(t);
         const chord = sortNotes(e.notes.slice()).join("+");
-        const nextT = (i + 1 < times.length) ? times[i + 1] : (t + e.len); // last onset extends by its length
-        str += chord + "_".repeat(Math.max(1, nextT - t));
+        const gap = (i + 1 < times.length) ? times[i + 1] - t : Infinity;
+        const len = Math.max(1, Math.min(e.len, gap));
+        const entry = chord + "_".repeat(len);
+        str += (str ? "," : "") + entry;
+        if (gap !== Infinity && gap > len) str += "," + "_".repeat(gap - len); // a rest
     }
     return str;
 }
@@ -111,19 +115,20 @@ function noteAt(grid, time, note, hand) {
 // in a hand just stores its trailing length.
 function setNoteLen(grid, note, len) {
     if (!note) return grid;
-    const newLen = Math.max(1, len | 0);
-    let nextOnset = Infinity;
-    grid.notes.forEach(n => {
-        if (n.hand === note.hand && n.time > note.time && n.time < nextOnset) nextOnset = n.time;
-    });
-    const curEff = (nextOnset === Infinity) ? (note.len || 1) : (nextOnset - note.time);
-    const delta = newLen - curEff;
-    note.len = newLen;
-    if (nextOnset !== Infinity && delta !== 0) {
-        grid.notes.forEach(n => { if (n.hand === note.hand && n.time > note.time) n.time += delta; });
-    }
+    // A note can't run into the next one in its hand: other notes never move,
+    // so the two hands stay in time with each other
+    note.len = Math.max(1, Math.min(len | 0, maxNoteLen(grid, note)));
     grid.totalUnits = gridTotalUnits(grid);
     return grid;
+}
+
+// The longest a note can be: up to the next onset in its hand (no limit for the last)
+function maxNoteLen(grid, note) {
+    let next = Infinity;
+    grid.notes.forEach(n => {
+        if (n.hand === note.hand && n.time > note.time && n.time < next) next = n.time;
+    });
+    return next === Infinity ? 999 : next - note.time;
 }
 
 // Scale every note's onset time and length by `factor` (>0), rounding to whole
@@ -233,45 +238,127 @@ function keyAtX(layout, x) {
     return null;
 }
 
-// =====================================================================
-// Browser rendering & wiring (guarded; verified via jsdom smoke test)
-// =====================================================================
-const EDITOR = { grid: { notes: [], totalUnits: 1 }, hand: "right", tool: "right", lastHand: "right", editing: false, lastScrubTime: null, defaultLen: 2, drag: null, speedPercent: 100 };
-const UNIT_PX = 18;   // vertical pixels per time unit
-const PAD_UNITS = 6;  // extra blank time at the top to click into
-const RESIZE_EDGE = 7; // px from a note's top edge that starts a length-resize drag
+// --- Time and undo helpers (pure) ---
+const UNIT_MS = 75; // one grid step = one underscore = 75 ms at normal speed
 
-// Default length for newly placed notes (units), via the toolbar +/- buttons
-function changeDefaultLen(delta) {
-    EDITOR.defaultLen = Math.max(1, (EDITOR.defaultLen || 2) + delta);
-    const el = document.getElementById("editor-len-val");
-    if (el) el.textContent = EDITOR.defaultLen;
+// "0:03.2" style position for a time in steps
+function stepsToClock(units) {
+    const tenths = Math.max(0, Math.round(units * UNIT_MS / 100));
+    const secs = Math.floor(tenths / 10);
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}.${tenths % 10}`;
 }
 
-// Speed up / slow down the whole piece currently in the editor, via the
-// toolbar +/- buttons. `delta` is a percentage step (e.g. +10 / -10). Faster
-// compresses note onsets/lengths; slower stretches them. Clamped to a sane
-// 25%-400% range so it can't be scaled down to nothing or blown up absurdly.
-function changeSpeed(delta) {
-    const oldPercent = EDITOR.speedPercent || 100;
-    const newPercent = Math.max(25, Math.min(400, oldPercent + delta));
-    if (newPercent === oldPercent) return;
-    scaleGrid(EDITOR.grid, oldPercent / newPercent);
-    EDITOR.speedPercent = newPercent;
-    const el = document.getElementById("editor-speed-val");
-    if (el) el.textContent = newPercent + "%";
-    renderEditorOverlay(true);
+// Each note's length as it plays: the gap to the next note in its hand (that's what
+// the underscores mean), or its own length for the last note of a hand
+function effectiveLengths(grid) {
+    const onsets = { left: [], right: [] };
+    grid.notes.forEach(n => onsets[n.hand] && onsets[n.hand].push(n.time));
+    onsets.left.sort((a, b) => a - b);
+    onsets.right.sort((a, b) => a - b);
+    const lens = new Map();
+    grid.notes.forEach(n => {
+        const next = (onsets[n.hand] || []).find(t => t > n.time);
+        const own = Math.max(1, n.len || 1);
+        lens.set(n, next != null ? Math.min(own, next - n.time) : own);
+    });
+    return lens;
 }
+
+// Replace one hand's notes with those written in `str` (the other hand is untouched)
+function replaceHandFromText(grid, hand, str) {
+    const parsed = parseHandToNotes(str, hand).notes;
+    grid.notes = grid.notes.filter(n => n.hand !== hand).concat(parsed);
+    grid.totalUnits = gridTotalUnits(grid);
+    return grid;
+}
+
+// The bits of typed note text that can't be read as notes (they're skipped when playing)
+function unreadableNoteText(str) {
+    if (!str) return [];
+    const upper = String(str).replace(/ /g, "_").toUpperCase();
+    const leftover = upper.replace(/([\^v]*[A-G](?:#|S)?\d*_*(?:\+[\^v]*[A-G](?:#|S)?\d*_*)*|_+)/g, " ");
+    return leftover.split(/[\s,+]+/).filter(Boolean);
+}
+
+// Notes starting after `from` and up to and including `to` (for playing a span)
+function notesStartingIn(grid, from, to) {
+    return grid.notes.filter(n => n.time > from && n.time <= to);
+}
+
+// Notes whose key isn't on the keyboard shown (pitch outside [min, max])
+function countNotesOutside(grid, minPitch, maxPitch) {
+    return grid.notes.filter(n => {
+        const p = noteToPitch(n.note);
+        return p == null || p < minPitch || p > maxPitch;
+    }).length;
+}
+
+function cloneGrid(grid) {
+    return { notes: grid.notes.map(n => ({ ...n })), totalUnits: grid.totalUnits };
+}
+
+// Undo history: snapshots of the grid from before each change
+const HISTORY_LIMIT = 200;
+function createHistory() {
+    return { past: [], future: [] };
+}
+// Call before changing the grid
+function recordHistory(history, grid) {
+    history.past.push(cloneGrid(grid));
+    if (history.past.length > HISTORY_LIMIT) history.past.shift();
+    history.future.length = 0;
+}
+// Return the grid to show after undo/redo, or null when there's nothing to undo/redo
+function undoHistory(history, grid) {
+    if (!history.past.length) return null;
+    history.future.push(cloneGrid(grid));
+    return history.past.pop();
+}
+function redoHistory(history, grid) {
+    if (!history.future.length) return null;
+    history.past.push(cloneGrid(grid));
+    return history.future.pop();
+}
+
+// =====================================================================
+// In the page: the note editor (only runs in the browser)
+// =====================================================================
+const EDITOR = {
+    grid: { notes: [], totalUnits: 1 },
+    hand: "right",          // hand new notes go to
+    erase: false,           // Erase tool on
+    defaultLen: 2,          // length of new notes, in steps (follows the last length set)
+    selected: null,         // the selected note (an object in grid.notes)
+    editing: false,
+    drag: null,
+    history: createHistory(),
+    original: null,         // the piece as it was on opening, for "Discard changes"
+    speedPercent: 100,
+    zoom: 3,                // index into ZOOM_LEVELS
+    preview: null,          // set while listening inside the editor
+    contentH: 0,            // height of the drawn grid, px
+    drawnPx: 0,             // px per step it was drawn at
+    rendered: null          // the slice of the grid that has notes drawn
+};
+const ZOOM_LEVELS = [6, 8, 11, 15, 20, 28]; // px per step
+const PAD_UNITS = 16;                        // blank steps above the last note, to add more
+const EDITOR_TIP_KEY = "pianoTeacherEditorTipHidden";
+
+function editorIsOpen() { return EDITOR.editing; }
+function editorHost() { return document.getElementById("editor-overlay"); }
+function editorContent() { const h = editorHost(); return h && h.querySelector(".editor-content"); }
+function unitPx() { return ZOOM_LEVELS[EDITOR.zoom] || 15; }
+function displayNote(name) { return String(name).replace("s", "♯"); }
 
 function getEditorRange() {
     if (typeof getPianoPitchRange === "function") {
         const r = getPianoPitchRange();
         if (r) return r;
     }
-    return { min: 24, max: 71 }; // fallback: standard C2..B5
+    return { min: 24, max: 72 }; // fallback: C2..C6
 }
 
-// Live key geometry from the REAL piano, so the grid lines up with the actual keys
+// Live key geometry from the REAL piano, relative to `hostRect`, so the grid lines up with the keys
 function liveKeyLayout(hostRect) {
     const keys = [];
     const piano = (typeof activePiano !== "undefined" && activePiano)
@@ -287,23 +374,39 @@ function liveKeyLayout(hostRect) {
     return { keys };
 }
 
+// --- Position: the line by the keys is "now" ---
+function playheadTime() {
+    const host = editorHost();
+    if (!host || !EDITOR.drawnPx) return 0;
+    return Math.max(0, (EDITOR.contentH - (host.scrollTop + host.clientHeight)) / EDITOR.drawnPx);
+}
+function setPlayheadTime(t) {
+    const host = editorHost();
+    if (!host || !EDITOR.drawnPx) return;
+    host.scrollTop = EDITOR.contentH - host.clientHeight - Math.max(0, t) * EDITOR.drawnPx;
+}
+function editorEndTime() {
+    return EDITOR.grid.notes.length ? gridTotalUnits(EDITOR.grid) : 0;
+}
+
+// --- Loading in and out ---
 function loadCurrentIntoEditor() {
     const leftEl = document.getElementById("noteInputLeft");
     const rightEl = document.getElementById("noteInputRight");
     EDITOR.grid = musicToGrid(leftEl ? leftEl.value : "", rightEl ? rightEl.value : "");
+    EDITOR.original = cloneGrid(EDITOR.grid);
+    EDITOR.history = createHistory();
+    EDITOR.selected = null;
     EDITOR.speedPercent = 100;
-    const speedEl = document.getElementById("editor-speed-val");
-    if (speedEl) speedEl.textContent = "100%";
-    renderEditorOverlay(false); // jump to the start (bottom)
+    editorStopPreview();
+    renderEditor(false);
+    setPlayheadTime(0);
+    updateEditorToolbar();
 }
 
-// Called by anything OUTSIDE the editor's own controls that writes directly
-// to the note inputs while editor mode is open - loading a preset, importing
-// a MIDI file, running Sort Notes, clearing the inputs, etc. Without this the
-// editor's grid (the source of truth while editing) goes stale and silently
-// overwrites that change back out of existence the next time it's written to
-// the inputs (e.g. hitting the transport Play button, which applies pending
-// edits and exits editor mode via applyAndExitEditMode()).
+// Called by anything OUTSIDE the editor that writes to the note inputs while it's
+// open (loading a piece, importing MIDI, Sort Notes, clearing), so the editor
+// shows that instead of writing its own stale copy back over it later.
 function syncEditorFromInputsIfActive() {
     if (EDITOR.editing) loadCurrentIntoEditor();
 }
@@ -318,326 +421,937 @@ function applyEditorToInputs() {
     if (musicSelect) musicSelect.selectedIndex = 0;
 }
 
-function clearEditor() {
-    EDITOR.grid = { notes: [], totalUnits: 1 };
-    EDITOR.speedPercent = 100;
-    const speedEl = document.getElementById("editor-speed-val");
-    if (speedEl) speedEl.textContent = "100%";
-    renderEditorOverlay(false);
+function editorHasChanges() {
+    if (!EDITOR.original) return false;
+    const a = gridToMusic(EDITOR.original), b = gridToMusic(EDITOR.grid);
+    return a.left !== b.left || a.right !== b.right;
 }
 
-// Remove duplicate notes (same time + pitch on both hands) from the currently
-// selected tool hand (Left/Right toggle), keeping the copy on the other hand.
-function removeDuplicateNotes() {
-    const hand = (EDITOR.hand === "left") ? "left" : "right";
-    deleteDuplicateNotes(EDITOR.grid, hand);
-    renderEditorOverlay(true);
+// Make one change to the piece, so it can be undone
+function editorChange(mutate) {
+    recordHistory(EDITOR.history, EDITOR.grid);
+    mutate();
+    EDITOR.grid.totalUnits = gridTotalUnits(EDITOR.grid);
+    renderEditor(true);
+    updateEditorToolbar();
 }
 
-// Tool selector: "left"/"right" act like a pen for that hand (tap empty = add,
-// tap a note = set it to that hand); "erase" deletes the tapped note. Touch-friendly.
-function setEditorTool(tool) {
-    EDITOR.tool = (tool === "erase") ? "erase" : (tool === "left" || tool === "Left") ? "left" : "right";
-    if (EDITOR.tool !== "erase") {
-        EDITOR.hand = EDITOR.tool;     // new notes go to the pen's hand
-        EDITOR.lastHand = EDITOR.tool; // remember it for toggling out of Erase
+function editorUndo() { editorApplyHistory(undoHistory(EDITOR.history, EDITOR.grid)); }
+function editorRedo() { editorApplyHistory(redoHistory(EDITOR.history, EDITOR.grid)); }
+function editorApplyHistory(grid) {
+    if (!grid) return;
+    EDITOR.grid = grid;
+    EDITOR.selected = null;
+    renderEditor(true);
+    updateEditorToolbar();
+}
+
+// --- Drawing ---
+function contentUnits(host, px) {
+    return Math.max(EDITOR.grid.totalUnits + PAD_UNITS, Math.ceil(host.clientHeight / px) + 1);
+}
+
+// Size the grid (keeping the same moment at the keys) and draw what's in view
+function renderEditor(keepPosition) {
+    const host = editorHost();
+    if (!host) return;
+    if (!EDITOR.editing) { host.replaceChildren(); EDITOR.rendered = null; EDITOR.contentH = 0; return; }
+    const keepT = keepPosition && EDITOR.contentH ? playheadTime() : 0;
+    const px = unitPx();
+    let content = editorContent();
+    if (!content) {
+        content = document.createElement("div");
+        content.className = "editor-content";
+        host.appendChild(content);
     }
-    ["left", "right", "erase"].forEach(t => {
-        const btn = document.getElementById("editor-tool-" + t);
-        if (btn) btn.classList.toggle("active", EDITOR.tool === t);
+    EDITOR.drawnPx = px;
+    EDITOR.contentH = contentUnits(host, px) * px;
+    content.style.height = EDITOR.contentH + "px";
+    content.style.setProperty("--step", px + "px");
+    content.classList.toggle("fine", px >= 10);
+    setPlayheadTime(keepT);
+    drawEditorWindow(true);
+    updateEditorReadout();
+}
+
+// Build the visible slice: black-key lanes, the seconds ruler and the notes.
+// Only notes near the view get elements, so long pieces stay quick.
+function drawEditorWindow(force) {
+    const host = editorHost();
+    const content = editorContent();
+    if (!host || !content) return;
+    const px = EDITOR.drawnPx, H = EDITOR.contentH;
+    const viewTop = host.scrollTop, viewBottom = viewTop + host.clientHeight;
+    const r = EDITOR.rendered;
+    if (!force && r && viewTop >= r.top && viewBottom <= r.bottom) return;
+    const slack = Math.max(host.clientHeight, 300);
+    const winTop = Math.max(0, viewTop - slack), winBottom = Math.min(H, viewBottom + slack);
+    EDITOR.rendered = { top: winTop === 0 ? -Infinity : winTop, bottom: winBottom === H ? Infinity : winBottom };
+
+    const contentRect = content.getBoundingClientRect();
+    const keys = liveKeyLayout(contentRect).keys;
+    const keyByNote = new Map(keys.map(k => [k.note, k]));
+    const frag = document.createDocumentFragment();
+
+    // Lanes: black keys a little darker, a line at each C
+    keys.forEach(k => {
+        if (k.black) {
+            const lane = document.createElement("div");
+            lane.className = "editor-lane";
+            lane.style.left = k.x + "px";
+            lane.style.width = k.width + "px";
+            frag.appendChild(lane);
+        } else if (/^C\d/.test(k.note)) {
+            const line = document.createElement("div");
+            line.className = "editor-octave";
+            line.style.left = k.x + "px";
+            frag.appendChild(line);
+        }
     });
-}
 
-// Erase button toggles: tap once to erase, tap again to return to the last hand tool
-function toggleEraseTool() {
-    setEditorTool(EDITOR.tool === "erase" ? (EDITOR.lastHand || "right") : "erase");
-}
-
-// Back-compat alias
-function setEditorHand(hand) { setEditorTool(hand === "left" || hand === "Left" ? "left" : "right"); }
-
-// Place a note (default length) or remove the one under the cell. Used by the
-// click/tap path and the smoke test.
-function editorToggleCell(time, noteName) {
-    if (!noteName || time < 0) return;
-    const existing = noteAt(EDITOR.grid, time, noteName, EDITOR.hand);
-    if (existing) {
-        EDITOR.grid.notes.splice(EDITOR.grid.notes.indexOf(existing), 1);
-        EDITOR.grid.totalUnits = gridTotalUnits(EDITOR.grid);
-    } else {
-        toggleNote(EDITOR.grid, time, noteName, EDITOR.hand, EDITOR.defaultLen);
+    // Ruler: a mark every second
+    const stepsPerSec = 1000 / UNIT_MS;
+    const firstSec = Math.max(0, Math.floor((H - winBottom) / px / stepsPerSec));
+    const lastSec = Math.ceil((H - winTop) / px / stepsPerSec);
+    for (let sec = firstSec; sec <= lastSec; sec++) {
+        const y = H - sec * stepsPerSec * px;
+        if (y < 8 || y > H - 14) continue; // none at 0:00, so nothing hangs below the start
+        const mark = document.createElement("div");
+        mark.className = "editor-sec";
+        mark.style.top = y + "px";
+        mark.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+        frag.appendChild(mark);
     }
-    renderEditorOverlay(true);
+
+    // Notes (white-key notes first so black-key notes sit on top)
+    const lens = effectiveLengths(EDITOR.grid);
+    const ordered = EDITOR.grid.notes.map((n, i) => ({ n, i }))
+        .sort((a, b) => (/s/.test(a.n.note) ? 1 : 0) - (/s/.test(b.n.note) ? 1 : 0));
+    ordered.forEach(({ n, i }) => {
+        const len = lens.get(n);
+        const top = H - (n.time + len) * px;
+        const height = Math.max(4, len * px - 2);
+        if (top + height < winTop || top > winBottom) return;
+        const key = keyByNote.get(n.note);
+        if (!key) return; // not on the keyboard shown
+        const el = document.createElement("div");
+        el.className = "editor-note " + n.hand + (EDITOR.selected === n ? " selected" : "");
+        el.style.left = key.x + "px";
+        el.style.width = key.width + "px";
+        el.style.top = top + "px";
+        el.style.height = height + "px";
+        el.dataset.i = i;
+        el.title = `${displayNote(n.note)} · ${n.hand} hand · ${len} step${len === 1 ? "" : "s"}`;
+        if (key.width >= 20 && height >= 14) {
+            const label = document.createElement("span");
+            label.className = "editor-note-label";
+            label.textContent = displayNote(n.note);
+            el.appendChild(label);
+        }
+        frag.appendChild(el);
+    });
+
+    if (!EDITOR.grid.notes.length) {
+        const empty = document.createElement("div");
+        empty.className = "editor-empty";
+        empty.innerHTML = '<i class="bi bi-hand-index"></i><span>Tap above a key to add a note</span>';
+        empty.style.top = Math.max(0, H - host.clientHeight * 0.4) + "px"; // centred a little low, clear of the tip
+        empty.classList.toggle("compact", host.clientHeight < 200);
+        frag.appendChild(empty);
+    }
+    content.replaceChildren(frag);
 }
 
-// Find the grid note backing a rendered note element
 function findNoteByEl(el) {
     if (!el) return null;
-    const time = parseInt(el.dataset.time, 10);
-    return EDITOR.grid.notes.find(n => n.time === time && n.note === el.dataset.note && n.hand === el.dataset.hand);
+    return EDITOR.grid.notes[parseInt(el.dataset.i, 10)] || null;
 }
 
-// Render the editable note grid directly above the real piano, aligned to its keys.
-// Time 0 sits at the bottom (next to the keys); later notes are higher up.
-function renderEditorOverlay(preserveScroll) {
-    const host = document.getElementById("editor-overlay");
-    if (!host) return;
-    if (!EDITOR.editing) { host.innerHTML = ""; return; }
-
-    const prevScroll = host.scrollTop;
-    const total = Math.max(EDITOR.grid.totalUnits, 1) + PAD_UNITS;
-    const contentH = total * UNIT_PX;
-
-    host.innerHTML = "";
-    const content = document.createElement("div");
-    content.className = "editor-content";
-    content.style.height = contentH + "px";
-    host.appendChild(content);
-
-    // Restore/set the scroll position before deciding what to draw, so the
-    // viewport check below (and clientHeight) reflect where the user is
-    // actually looking.
-    host.scrollTop = preserveScroll ? prevScroll : host.scrollHeight; // start at bottom on load
-
-    const hostRect = host.getBoundingClientRect();
-
-    // Only build DOM nodes for notes near the current viewport. Previously
-    // every note in the whole piece was rebuilt (and re-measured via
-    // getBoundingClientRect) on every single edit and every drag-move event,
-    // which is what made editing longer pieces feel like "everything reloads
-    // at once" - most of a long piece is scrolled out of sight at any moment,
-    // so there's no need to draw it.
-    const viewBuffer = Math.max(host.clientHeight, UNIT_PX * 20); // one screen of slack each way
-    const viewTop = host.scrollTop - viewBuffer;
-    const viewBottom = host.scrollTop + host.clientHeight + viewBuffer;
-
-    // A note's drawn length is the spacing to the next note in its hand (legato),
-    // so the bar height matches the underscores it serialises to. The last note
-    // in a hand uses its own stored length.
-    const onsetsByHand = { left: [], right: [] };
-    EDITOR.grid.notes.forEach(n => onsetsByHand[n.hand] && onsetsByHand[n.hand].push(n.time));
-    onsetsByHand.left.sort((a, b) => a - b);
-    onsetsByHand.right.sort((a, b) => a - b);
-    const effLen = (n) => {
-        const next = onsetsByHand[n.hand].find(t => t > n.time);
-        return (next != null) ? (next - n.time) : Math.max(1, n.len || 1);
-    };
-
-    // Cache each note name's key rect for this render pass. A run of repeated
-    // or chorded notes shares the same key(s), so there's no need to re-run
-    // getBoundingClientRect once per note instance.
-    const keyRectCache = new Map();
-    const rectForNote = (noteName) => {
-        if (keyRectCache.has(noteName)) return keyRectCache.get(noteName);
-        const key = (typeof getKeyElement === "function") ? getKeyElement(noteName) : null;
-        const rect = key ? key.getBoundingClientRect() : null;
-        keyRectCache.set(noteName, rect);
-        return rect;
-    };
-
-    // Draw notes over their real keys (white-key notes first, black on top)
-    const draw = (n) => {
-        const len = effLen(n);
-        const top = contentH - (n.time + len) * UNIT_PX;
-        if (top + len * UNIT_PX < viewTop || top > viewBottom) return; // off-screen, skip
-        const keyRect = rectForNote(n.note);
-        if (!keyRect) return; // out of range / no key
-        const div = document.createElement("div");
-        div.className = "editor-note " + (n.hand === "right" ? "right" : "left");
-        div.style.left = (keyRect.left - hostRect.left) + "px";
-        div.style.width = keyRect.width + "px";
-        div.style.top = top + "px";
-        div.style.height = (len * UNIT_PX - 2) + "px";
-        div.dataset.time = n.time;
-        div.dataset.note = n.note;
-        div.dataset.hand = n.hand;
-        content.appendChild(div);
-    };
-    EDITOR.grid.notes.filter(n => !/s/.test(n.note)).forEach(draw);
-    EDITOR.grid.notes.filter(n => /s/.test(n.note)).forEach(draw);
-}
-
-// Schedules a render on the next animation frame instead of running it
-// immediately, collapsing bursts of calls (drag-move, fast scrolling) into
-// at most one render per frame instead of one per event.
-let editorRenderQueued = false;
-function scheduleEditorRender(preserveScroll) {
-    if (editorRenderQueued) return;
-    editorRenderQueued = true;
-    requestAnimationFrame(() => {
-        editorRenderQueued = false;
-        renderEditorOverlay(preserveScroll);
-    });
-}
-
-// Time at a pointer's Y position (continuous=false floors to a unit)
-function editorTimeAtY(clientY, round) {
-    const host = document.getElementById("editor-overlay");
-    const content = host && host.querySelector(".editor-content");
-    if (!content) return 0;
-    const contentRect = content.getBoundingClientRect();
-    const v = (content.offsetHeight - (clientY - contentRect.top)) / UNIT_PX;
-    return round ? Math.round(v) : Math.floor(v);
-}
-
-// Remove a note from the grid
-function editorDeleteNote(note) {
-    const i = EDITOR.grid.notes.indexOf(note);
-    if (i < 0) return;
-    EDITOR.grid.notes.splice(i, 1);
-    EDITOR.grid.totalUnits = gridTotalUnits(EDITOR.grid);
-    renderEditorOverlay(true);
-}
-
-// Set a note to a specific hand (no-op if already that hand)
-function editorSetNoteHand(note, hand) {
-    if (!note || note.hand === hand) return;
-    note.hand = hand;
-    renderEditorOverlay(true);
-}
-
-// Right-click a note to flip its hand (desktop convenience; mobile uses the Left/Right tools)
-function onEditorContextMenu(e) {
+// The playback bar's clock and timeline follow the editor's position
+function updateEditorReadout() {
     if (!EDITOR.editing) return;
-    const noteEl = e.target && e.target.closest ? e.target.closest(".editor-note") : null;
-    if (!noteEl) return;
-    e.preventDefault();
-    const n = findNoteByEl(noteEl);
-    if (n) editorSetNoteHand(n, n.hand === "left" ? "right" : "left");
-}
-
-// Press: start a drag (move a note, or resize its length from the top edge) when
-// a hand tool is active; the Erase tool just taps to delete; empty space taps to add.
-function onEditorPointerDown(e) {
-    if (!EDITOR.editing) return;
-    if (e.button && e.button !== 0) return; // ignore right/middle button
-    const host = document.getElementById("editor-overlay");
-    if (!host) return;
-    const noteEl = e.target && e.target.closest ? e.target.closest(".editor-note") : null;
-    if (noteEl) {
-        const note = findNoteByEl(noteEl);
-        if (EDITOR.tool === "erase") {
-            EDITOR.drag = { note, mode: "tap", moved: false, startX: e.clientX, startY: e.clientY };
-        } else {
-            const rect = noteEl.getBoundingClientRect();
-            const nearTop = (e.clientY - rect.top) <= RESIZE_EDGE;
-            EDITOR.drag = { note, mode: nearTop ? "resize" : "move", moved: false, startX: e.clientX, startY: e.clientY };
-        }
-    } else {
-        EDITOR.drag = { note: null, mode: "add", moved: false, startX: e.clientX, startY: e.clientY };
+    const end = editorEndTime();
+    const t = playheadTime();
+    const cur = document.getElementById("currentTime");
+    const tot = document.getElementById("totalTime");
+    const fmt = (units) => (typeof formatTime === "function" ? formatTime(units * UNIT_MS) : stepsToClock(units));
+    if (cur) cur.textContent = fmt(Math.min(t, end));
+    if (tot) tot.textContent = fmt(end);
+    const range = document.getElementById("timeline");
+    if (range) {
+        range.value = end > 0 ? Math.min(100, (t / end) * 100) : 0;
+        if (typeof updateRangeFill === "function") updateRangeFill(range);
     }
+}
+
+// --- Toolbar ---
+function updateEditorToolbar() {
+    if (!EDITOR.editing) return;
+    const sel = EDITOR.selected;
+    const hand = sel ? sel.hand : EDITOR.hand;
+    ["left", "right"].forEach(h => {
+        const b = document.getElementById("editor-hand-" + h);
+        if (!b) return;
+        b.classList.toggle("active", hand === h && !EDITOR.erase);
+        b.setAttribute("aria-pressed", String(hand === h && !EDITOR.erase));
+    });
+    const erase = document.getElementById("editor-erase");
+    if (erase) {
+        erase.classList.toggle("active", EDITOR.erase);
+        erase.setAttribute("aria-pressed", String(EDITOR.erase));
+    }
+    const host = editorHost();
+    if (host) host.classList.toggle("erasing", EDITOR.erase);
+
+    const lenLabel = document.getElementById("editor-len-label");
+    const lenVal = document.getElementById("editor-len-val");
+    const len = sel ? effectiveLengths(EDITOR.grid).get(sel) : EDITOR.defaultLen;
+    if (lenLabel) {
+        lenLabel.textContent = sel ? displayNote(sel.note) : "Length";
+        lenLabel.classList.toggle("is-selected", !!sel);
+    }
+    if (lenVal) lenVal.textContent = len;
+    const lenGroup = document.getElementById("editor-length");
+    if (lenGroup) lenGroup.setAttribute("aria-label", sel ? `Length of the selected note, ${displayNote(sel.note)}` : "Length of new notes");
+    const del = document.getElementById("editor-delete");
+    if (del) del.hidden = !sel;
+
+    const undo = document.getElementById("editor-undo");
+    const redo = document.getElementById("editor-redo");
+    if (undo) undo.disabled = !EDITOR.history.past.length;
+    if (redo) redo.disabled = !EDITOR.history.future.length;
+
+    const zoomOut = document.getElementById("editor-zoom-out");
+    const zoomIn = document.getElementById("editor-zoom-in");
+    if (zoomOut) zoomOut.disabled = EDITOR.zoom <= 0;
+    if (zoomIn) zoomIn.disabled = EDITOR.zoom >= ZOOM_LEVELS.length - 1;
+
+    const range = getEditorRange();
+    const off = countNotesOutside(EDITOR.grid, range.min, range.max);
+    const warn = document.getElementById("editor-off-keys");
+    if (warn) {
+        warn.hidden = off === 0;
+        const text = warn.querySelector(".editor-off-keys-text");
+        if (text) text.textContent = `${off} note${off === 1 ? "" : "s"} off the keys`;
+        const count = warn.querySelector(".editor-off-keys-count");
+        if (count) count.textContent = off;
+        warn.setAttribute("aria-label", `${off} note${off === 1 ? " is" : "s are"} off the keys shown: choose more keys`);
+    }
+    refreshEditorText();
+    const doubled = document.getElementById("editor-menu-doubled");
+    if (doubled) doubled.querySelector("span").textContent = `Remove notes doubled in the ${EDITOR.hand} hand`;
+}
+
+function setEditorHandTool(hand) {
+    const h = hand === "left" ? "left" : "right";
+    EDITOR.hand = h;
+    EDITOR.erase = false;
+    if (EDITOR.selected && EDITOR.selected.hand !== h) {
+        const note = EDITOR.selected;
+        editorChange(() => { note.hand = h; });
+        return;
+    }
+    renderEditor(true);
+    updateEditorToolbar();
+}
+function toggleEraseTool() {
+    EDITOR.erase = !EDITOR.erase;
+    if (EDITOR.erase) EDITOR.selected = null;
+    renderEditor(true);
+    updateEditorToolbar();
+}
+// Back-compat names
+function setEditorTool(tool) { if (tool === "erase") { if (!EDITOR.erase) toggleEraseTool(); } else setEditorHandTool(tool); }
+function setEditorHand(hand) { setEditorHandTool(String(hand).toLowerCase()); }
+
+// Length: of the selected note, or of new notes when nothing is selected
+function editorChangeLength(delta) {
+    const sel = EDITOR.selected;
+    if (sel) {
+        const cur = effectiveLengths(EDITOR.grid).get(sel);
+        const next = Math.max(1, Math.min(cur + delta, maxNoteLen(EDITOR.grid, sel)));
+        if (next === cur) {
+            if (delta > 0) editorStatus("It reaches the next note in this hand. Move that note first.");
+            return;
+        }
+        editorChange(() => setNoteLen(EDITOR.grid, sel, next));
+        EDITOR.defaultLen = next;
+    } else {
+        EDITOR.defaultLen = Math.max(1, Math.min(64, EDITOR.defaultLen + delta));
+    }
+    updateEditorToolbar();
+}
+function changeDefaultLen(delta) { editorChangeLength(delta); }
+
+function editorSelect(note) {
+    EDITOR.selected = note;
+    if (note) EDITOR.hand = note.hand;
+    drawEditorWindow(true);
+    updateEditorToolbar();
+}
+function editorDeleteSelected() {
+    const sel = EDITOR.selected;
+    if (!sel) return;
+    EDITOR.selected = null;
+    editorChange(() => { EDITOR.grid.notes.splice(EDITOR.grid.notes.indexOf(sel), 1); });
+}
+// Move the selected note by steps (time) and semitones (pitch)
+function editorNudgeSelected(steps, semitones) {
+    const sel = EDITOR.selected;
+    if (!sel) return;
+    const pitch = noteToPitch(sel.note) + semitones;
+    const range = getEditorRange();
+    if (pitch < range.min || pitch > range.max) return;
+    const time = Math.max(0, sel.time + steps);
+    if (time === sel.time && semitones === 0) return;
+    editorChange(() => moveNote(EDITOR.grid, sel, time, pitchToNoteName(pitch), sel.hand));
+    if (semitones) editorSoundNote(sel.note, sel.hand);
+    keepNoteInView(sel);
+}
+function keepNoteInView(note) {
+    const host = editorHost();
+    if (!host || !EDITOR.drawnPx) return;
+    const t = playheadTime(), visible = host.clientHeight / EDITOR.drawnPx;
+    if (note.time < t) setPlayheadTime(note.time);
+    else if (note.time > t + visible - 2) setPlayheadTime(note.time - visible + 4);
+}
+
+function editorZoom(delta) {
+    const next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, EDITOR.zoom + delta));
+    if (next === EDITOR.zoom) return;
+    EDITOR.zoom = next;
+    renderEditor(true);
+    updateEditorToolbar();
+}
+
+function clearEditor() {
+    if (!EDITOR.grid.notes.length) return;
+    EDITOR.selected = null;
+    editorChange(() => { EDITOR.grid.notes = []; });
+    setPlayheadTime(0);
+    editorStatus("Cleared. Undo brings it back.");
+}
+function editorDiscardChanges() {
+    if (!EDITOR.original || !editorHasChanges()) { editorStatus("No changes to discard."); return; }
+    EDITOR.selected = null;
+    editorChange(() => { EDITOR.grid = cloneGrid(EDITOR.original); });
+    editorStatus("Back to how it was. Undo brings your changes back.");
+}
+function removeDuplicateNotes() {
+    const before = EDITOR.grid.notes.length;
+    recordHistory(EDITOR.history, EDITOR.grid);
+    deleteDuplicateNotes(EDITOR.grid, EDITOR.hand);
+    const removed = before - EDITOR.grid.notes.length;
+    if (!removed) { EDITOR.history.past.pop(); editorStatus("No doubled notes found."); return; }
+    EDITOR.selected = null;
+    renderEditor(true);
+    updateEditorToolbar();
+    editorStatus(`Removed ${removed} doubled note${removed === 1 ? "" : "s"}.`);
+}
+// Speed up / slow down the whole piece (whole-piece rescale; undoable)
+function changeSpeed(delta) {
+    const oldPercent = EDITOR.speedPercent || 100;
+    const newPercent = Math.max(25, Math.min(400, oldPercent + delta));
+    if (newPercent === oldPercent || !EDITOR.grid.notes.length) return;
+    EDITOR.selected = null;
+    editorChange(() => scaleGrid(EDITOR.grid, oldPercent / newPercent));
+    EDITOR.speedPercent = newPercent;
+    editorStatus(delta > 0 ? "Whole piece a little faster." : "Whole piece a little slower.");
+}
+// Space at the line by the keys: push everything after it later, or pull it back
+function editorInsertSpace() {
+    const t = Math.round(playheadTime());
+    if (!EDITOR.grid.notes.some(n => n.time >= t)) { editorStatus("Nothing after this point to move."); return; }
+    editorChange(() => insertColumn(EDITOR.grid, t, 1));
+}
+function editorRemoveSpace() {
+    const t = Math.round(playheadTime());
+    if (EDITOR.grid.notes.some(n => n.time === t)) { editorStatus("A note starts on this line: move or delete it first."); return; }
+    if (!EDITOR.grid.notes.some(n => n.time > t)) { editorStatus("Nothing after this point to move."); return; }
+    editorChange(() => deleteColumn(EDITOR.grid, t));
+}
+function editorSave() {
+    applyEditorToInputs();
+    if (typeof openLibrary === "function") {
+        openLibrary("saved");
+        const title = document.getElementById("customMusicTitle");
+        if (title) setTimeout(() => title.focus(), 50);
+    }
+}
+
+let editorStatusTimer = null;
+function editorStatus(text) {
+    const el = document.getElementById("editor-status");
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(editorStatusTimer);
+    editorStatusTimer = setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+// --- The ⋯ menu ---
+function toggleEditorMenu(open) {
+    const menu = document.getElementById("editor-menu");
+    const btn = document.getElementById("editor-menu-btn");
+    if (!menu || !btn) return;
+    const show = typeof open === "boolean" ? open : menu.hidden;
+    menu.hidden = !show;
+    btn.setAttribute("aria-expanded", String(show));
+    if (show) {
+        // Keep it on screen: shift it right if it runs off the left, and scroll it if the screen is short
+        menu.style.right = "";
+        menu.style.maxHeight = "";
+        const r = menu.getBoundingClientRect();
+        if (r.left < 8) menu.style.right = (r.left - 8) + "px";
+        const room = window.innerHeight - r.top - 8;
+        if (r.height > room) menu.style.maxHeight = Math.max(160, room) + "px";
+        const first = menu.querySelector("button:not([disabled])");
+        if (first) first.focus();
+    }
+}
+function editorMenuAction(fn) {
+    toggleEditorMenu(false);
+    fn();
+}
+
+function hideEditorTip() {
+    const tip = document.getElementById("editor-tip");
+    if (tip) tip.hidden = true;
+    try { localStorage.setItem(EDITOR_TIP_KEY, "1"); } catch (e) { /* not remembered */ }
+    refreshEditorLayout();
+}
+function showEditorTipIfNew() {
+    const tip = document.getElementById("editor-tip");
+    if (!tip) return;
+    let hidden = false;
+    try { hidden = localStorage.getItem(EDITOR_TIP_KEY) === "1"; } catch (e) { /* show it */ }
+    tip.hidden = hidden;
+}
+
+// Notes off the keyboard: open More at the keyboard size picker
+function editorShowKeySizes() {
+    if (typeof toggleMoreControls === "function" && !document.body.classList.contains("controls-open")) toggleMoreControls(true);
+    const pick = document.getElementById("keyboard-size");
+    if (pick) { pick.scrollIntoView({ block: "nearest" }); pick.focus(); }
+}
+
+// --- Sound ---
+function editorSoundNote(noteName, hand) {
+    if (typeof playNote === "function") playNote(`./sounds/${noteName.toLowerCase()}.ogg`, noteName);
+    if (typeof highlightKey === "function") highlightKey(noteName, 250, hand === "left" ? "Left" : "Right");
+    setTimeout(() => { if (typeof stopNote === "function") stopNote(noteName); }, 400);
+}
+
+// --- Listening inside the editor: the grid scrolls into the keys, like playback ---
+function editorTogglePreview() {
+    if (EDITOR.preview) editorStopPreview();
+    else editorStartPreview();
+}
+function editorStartPreview() {
+    const end = editorEndTime();
+    if (!end) { editorStatus("Add some notes first, then press play to hear them."); return; }
+    let t0 = playheadTime();
+    if (t0 >= end - 0.5) { t0 = 0; setPlayheadTime(0); }
+    const lens = effectiveLengths(EDITOR.grid);
+    const speed = (typeof tempoScale === "number" && tempoScale > 0) ? tempoScale : 1;
+    const p = { t0, from: t0 - 0.001, start: performance.now(), end, timers: [], raf: 0 };
+    EDITOR.preview = p;
+    const host = editorHost();
+    if (host) host.classList.add("previewing");
+    if (typeof setButtonToPause === "function") setButtonToPause();
+    const handOn = (h) => typeof isHandEnabled !== "function" || typeof handState === "undefined"
+        || isHandEnabled(handState, h === "left" ? "Left" : "Right");
+    const frame = (now) => {
+        if (EDITOR.preview !== p) return;
+        const t = p.t0 + (now - p.start) / UNIT_MS * speed;
+        notesStartingIn(EDITOR.grid, p.from, Math.min(t, p.end)).forEach(n => {
+            if (!handOn(n.hand)) return;
+            const ms = (lens.get(n) || 1) * UNIT_MS / speed;
+            if (typeof playNote === "function") playNote(`./sounds/${n.note.toLowerCase()}.ogg`, n.note);
+            if (typeof highlightKey === "function") highlightKey(n.note, ms, n.hand === "left" ? "Left" : "Right");
+            p.timers.push(setTimeout(() => { if (typeof stopNote === "function") stopNote(n.note); }, ms));
+        });
+        p.from = t;
+        setPlayheadTime(Math.min(t, p.end));
+        if (t >= p.end) { editorStopPreview(true); return; }
+        p.raf = requestAnimationFrame(frame);
+    };
+    p.raf = requestAnimationFrame(frame);
+}
+// finished: let the last notes ring out instead of cutting them
+function editorStopPreview(finished) {
+    const p = EDITOR.preview;
+    if (!p) return;
+    cancelAnimationFrame(p.raf);
+    if (!finished) {
+        p.timers.forEach(clearTimeout);
+        if (typeof stopAllNotes === "function") stopAllNotes();
+    }
+    EDITOR.preview = null;
+    const host = editorHost();
+    if (host) host.classList.remove("previewing");
+    if (typeof setButtonToPlay === "function") setButtonToPlay();
+}
+// Back / forward (the playback bar's buttons), in ms of the piece
+function editorNudge(ms) {
+    const playing = !!EDITOR.preview;
+    editorStopPreview();
+    const end = editorEndTime();
+    setPlayheadTime(Math.max(0, Math.min(end, playheadTime() + ms / UNIT_MS)));
+    updateEditorReadout();
+    if (playing) editorStartPreview();
+}
+function editorStopToStart() {
+    editorStopPreview();
+    setPlayheadTime(0);
+}
+// The timeline, dragged while the editor is open: returns true if it handled it
+function editorHandleTimelineInput(percent) {
+    if (!EDITOR.editing) return false;
+    editorStopPreview();
+    setPlayheadTime(editorEndTime() * Math.max(0, Math.min(100, Number(percent))) / 100);
+    updateEditorReadout();
+    return true;
+}
+
+// --- Pointer: tap to add or select, drag to move or lengthen, Erase to delete ---
+function editorPointToNote(e) {
+    const content = editorContent();
+    const rect = content.getBoundingClientRect();
+    const key = keyAtX(liveKeyLayout(rect), e.clientX - rect.left);
+    const time = Math.floor((EDITOR.contentH - (e.clientY - rect.top)) / EDITOR.drawnPx);
+    return { key, time };
+}
+function editorEraseAt(e, drag) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const noteEl = el && el.closest ? el.closest(".editor-note") : null;
+    const note = findNoteByEl(noteEl);
+    if (!note) return;
+    if (!drag.recorded) { recordHistory(EDITOR.history, EDITOR.grid); drag.recorded = true; }
+    EDITOR.grid.notes.splice(EDITOR.grid.notes.indexOf(note), 1);
+    EDITOR.grid.totalUnits = gridTotalUnits(EDITOR.grid);
+    renderEditor(true);
+    updateEditorToolbar();
+}
+
+function onEditorPointerDown(e) {
+    if (!EDITOR.editing || (e.button && e.button !== 0)) return;
+    editorStopPreview();
+    toggleEditorMenu(false);
+    const noteEl = e.target && e.target.closest ? e.target.closest(".editor-note") : null;
+    const note = findNoteByEl(noteEl);
+    const drag = { note, startX: e.clientX, startY: e.clientY, moved: false, recorded: false, pointerType: e.pointerType };
+    if (EDITOR.erase) {
+        drag.mode = "erase";
+        if (note) editorEraseAt(e, drag);
+    } else if (note) {
+        const rect = noteEl.getBoundingClientRect();
+        // The top edge lengthens the note: an easier target when it's selected or on touch
+        const edge = Math.min(rect.height / 2, (EDITOR.selected === note || e.pointerType !== "mouse") ? 14 : 8);
+        drag.mode = (e.clientY - rect.top) <= edge ? "resize" : "move";
+        drag.origTime = note.time;
+        drag.origLen = effectiveLengths(EDITOR.grid).get(note);
+        drag.wasSelected = EDITOR.selected === note;
+        if (!drag.wasSelected) editorSelect(note);
+    } else {
+        drag.mode = "add";
+    }
+    EDITOR.drag = drag;
     document.addEventListener("pointermove", onEditorPointerMove);
     document.addEventListener("pointerup", onEditorPointerUp);
+    document.addEventListener("pointercancel", onEditorPointerCancel);
 }
 
 function onEditorPointerMove(e) {
     const d = EDITOR.drag;
     if (!d) return;
-    if (!d.moved && Math.abs(e.clientX - d.startX) < 3 && Math.abs(e.clientY - d.startY) < 3) return;
+    if (!d.moved && Math.abs(e.clientX - d.startX) < 4 && Math.abs(e.clientY - d.startY) < 4) return;
     d.moved = true;
-    if (!d.note || (d.mode !== "move" && d.mode !== "resize")) return; // only hand tools drag-edit
-    const host = document.getElementById("editor-overlay");
-    const hostRect = host.getBoundingClientRect();
-    if (d.mode === "move") {
-        const key = keyAtX(liveKeyLayout(hostRect), e.clientX - hostRect.left);
-        moveNote(EDITOR.grid, d.note, Math.max(0, editorTimeAtY(e.clientY, false)), key ? key.note : d.note.note, d.note.hand);
-    } else if (d.mode === "resize") {
-        setNoteLen(EDITOR.grid, d.note, editorTimeAtY(e.clientY, true) - d.note.time);
+    const px = EDITOR.drawnPx;
+    const steps = Math.round((d.startY - e.clientY) / px); // up = later
+    if (d.mode === "erase") {
+        if (d.pointerType === "mouse" || d.pointerType === "pen") editorEraseAt(e, d);
+        return;
     }
-    scheduleEditorRender(true);
+    if (d.mode === "add") {
+        // With a mouse, dragging up from empty space draws a longer note
+        if (d.pointerType !== "mouse" || steps < 1) return;
+        const { key, time } = editorPointToNote({ clientX: d.startX, clientY: d.startY });
+        if (!key || time < 0) { d.mode = "none"; return; }
+        recordHistory(EDITOR.history, EDITOR.grid);
+        d.recorded = true;
+        toggleNote(EDITOR.grid, time, key.note, EDITOR.hand, 1);
+        d.note = EDITOR.grid.notes[EDITOR.grid.notes.length - 1];
+        d.origLen = 1;
+        d.mode = "resize";
+        EDITOR.selected = d.note;
+        editorSoundNote(key.note, EDITOR.hand);
+    }
+    if (!d.note) return;
+    if (!d.recorded) { recordHistory(EDITOR.history, EDITOR.grid); d.recorded = true; }
+    if (d.mode === "move") {
+        const content = editorContent();
+        const rect = content.getBoundingClientRect();
+        const key = keyAtX(liveKeyLayout(rect), e.clientX - rect.left);
+        const before = d.note.note;
+        moveNote(EDITOR.grid, d.note, Math.max(0, d.origTime + steps), key ? key.note : d.note.note, d.note.hand);
+        if (d.note.note !== before) editorSoundNote(d.note.note, d.note.hand);
+    } else if (d.mode === "resize") {
+        const len = Math.max(1, d.origLen + steps);
+        setNoteLen(EDITOR.grid, d.note, len);
+        EDITOR.defaultLen = len;
+    }
+    EDITOR.grid.totalUnits = gridTotalUnits(EDITOR.grid);
+    scheduleEditorRender();
 }
 
 function onEditorPointerUp(e) {
-    document.removeEventListener("pointermove", onEditorPointerMove);
-    document.removeEventListener("pointerup", onEditorPointerUp);
+    editorEndPointer();
     const d = EDITOR.drag;
     EDITOR.drag = null;
-    if (!d || d.moved) return; // a real drag already mutated the grid
-    // A tap, behaviour depends on the current tool
-    if (d.note) {
-        if (EDITOR.tool === "erase") editorDeleteNote(d.note);
-        else editorSetNoteHand(d.note, EDITOR.tool); // Left/Right tool sets the note's hand
-    } else if (EDITOR.tool !== "erase") {
-        // Empty tap with a hand tool: add a note (deletion is the Erase tool's job)
-        const host = document.getElementById("editor-overlay");
-        const rect = host.getBoundingClientRect();
-        const key = keyAtX(liveKeyLayout(rect), e.clientX - rect.left);
-        const time = editorTimeAtY(e.clientY, false);
-        if (key && time >= 0 && !noteAt(EDITOR.grid, time, key.note, EDITOR.hand)) {
-            toggleNote(EDITOR.grid, time, key.note, EDITOR.hand, EDITOR.defaultLen);
-            renderEditorOverlay(true);
+    if (!d) return;
+    if (d.moved) { renderEditor(true); updateEditorToolbar(); return; }
+    // A tap
+    if (d.mode === "move" || d.mode === "resize") {
+        if (d.wasSelected) editorSelect(null);  // tap a selected note again to let it go
+        else editorSoundNote(d.note.note, d.note.hand);
+        return;
+    }
+    if (d.mode === "add") {
+        const { key, time } = editorPointToNote(e);
+        if (!key || time < 0) return;
+        const existing = noteAt(EDITOR.grid, time, key.note, EDITOR.hand);
+        if (existing) { editorSelect(existing); return; }
+        EDITOR.selected = null;
+        editorChange(() => toggleNote(EDITOR.grid, time, key.note, EDITOR.hand, EDITOR.defaultLen));
+        editorSoundNote(key.note, EDITOR.hand);
+        // Got the hang of it: the tip goes away for good after a few notes
+        EDITOR.added = (EDITOR.added || 0) + 1;
+        if (EDITOR.added >= 3) {
+            const tip = document.getElementById("editor-tip");
+            if (tip && !tip.hidden) hideEditorTip();
         }
     }
 }
+// A touch that turns into a scroll: forget it, nothing was meant to change
+function onEditorPointerCancel() {
+    editorEndPointer();
+    const d = EDITOR.drag;
+    EDITOR.drag = null;
+    if (d && d.moved) { renderEditor(true); updateEditorToolbar(); }
+}
+function editorEndPointer() {
+    document.removeEventListener("pointermove", onEditorPointerMove);
+    document.removeEventListener("pointerup", onEditorPointerUp);
+    document.removeEventListener("pointercancel", onEditorPointerCancel);
+}
 
-// Scroll = scrub: play notes as they pass the playhead (the keyboard line)
-function onEditorScroll() {
+// Right-click a note to swap its hand (desktop shortcut)
+function onEditorContextMenu(e) {
     if (!EDITOR.editing) return;
-    // Rendering is now virtualised (only notes near the viewport get DOM
-    // nodes), so scrolling can bring previously-undrawn notes into view -
-    // schedule a re-render (throttled to one per frame) to pick those up.
-    scheduleEditorRender(true);
-    const host = document.getElementById("editor-overlay");
-    const content = host && host.querySelector(".editor-content");
-    if (!content) return;
-    const playY = host.scrollTop + host.clientHeight; // playhead = bottom edge
-    const time = Math.floor((content.offsetHeight - playY) / UNIT_PX);
-    if (time === EDITOR.lastScrubTime || time < 0) return;
-    EDITOR.lastScrubTime = time;
-    EDITOR.grid.notes.filter(n => n.time === time).forEach(n => {
-        if (typeof playNote === "function") playNote(`./sounds/${n.note.toLowerCase()}.ogg`, n.note);
-        if (typeof highlightKey === "function") highlightKey(n.note, 200, n.hand === "right" ? "Right" : "Left");
+    const note = findNoteByEl(e.target && e.target.closest ? e.target.closest(".editor-note") : null);
+    if (!note) return;
+    e.preventDefault();
+    editorChange(() => { note.hand = note.hand === "left" ? "right" : "left"; });
+}
+
+// Collapse bursts (drags, fast scrolling) into one redraw per frame
+let editorRenderQueued = false;
+function scheduleEditorRender() {
+    if (editorRenderQueued) return;
+    editorRenderQueued = true;
+    requestAnimationFrame(() => {
+        editorRenderQueued = false;
+        renderEditor(true);
     });
 }
 
-// Enter / leave edit mode (a mode of the existing page, not a separate view)
+function onEditorScroll() {
+    if (!EDITOR.editing) return;
+    drawEditorWindow(false);
+    updateEditorReadout();
+}
+function onEditorWheel(e) {
+    if (!EDITOR.editing) return;
+    if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        editorZoom(e.deltaY < 0 ? 1 : -1);
+        return;
+    }
+    if (EDITOR.preview) editorStopPreview();
+}
+
+// Keyboard shortcuts while editing
+function onEditorKeyDown(e) {
+    if (!EDITOR.editing) return;
+    if (typeof isAnyDialogOpen === "function" && isAnyDialogOpen()) return;
+    const el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.type !== "range" && el.type !== "checkbox") return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    const k = e.key;
+    let handled = true;
+    if (ctrl && (k === "z" || k === "Z")) { if (e.shiftKey) editorRedo(); else editorUndo(); }
+    else if (ctrl && (k === "y" || k === "Y")) editorRedo();
+    else if (ctrl || e.altKey) handled = false;
+    else if (k === "Delete" || k === "Backspace") editorDeleteSelected();
+    else if (k === "Escape") {
+        const menu = document.getElementById("editor-menu");
+        if (menu && !menu.hidden) toggleEditorMenu(false);
+        else if (EDITOR.selected) editorSelect(null);
+        else if (EDITOR.erase) toggleEraseTool();
+        else handled = false;
+    }
+    else if (EDITOR.selected && k === "ArrowUp") editorNudgeSelected(e.shiftKey ? 4 : 1, 0);
+    else if (EDITOR.selected && k === "ArrowDown") editorNudgeSelected(e.shiftKey ? -4 : -1, 0);
+    else if (EDITOR.selected && k === "ArrowRight") editorNudgeSelected(0, e.shiftKey ? 12 : 1);
+    else if (EDITOR.selected && k === "ArrowLeft") editorNudgeSelected(0, e.shiftKey ? -12 : -1);
+    else if (k === "l" || k === "L") setEditorHandTool("left");
+    else if (k === "r" || k === "R") setEditorHandTool("right");
+    else if (k === "e" || k === "E") toggleEraseTool();
+    else if (k === "+" || k === "=") editorChangeLength(1);
+    else if (k === "-" || k === "_") editorChangeLength(-1);
+    else handled = false;
+    if (handled) e.preventDefault();
+}
+
+// --- The notes as text (two boxes under the controls) ---
+const EDITOR_TEXT_KEY = "pianoTeacherEditorText";
+EDITOR.textRecorded = { left: false, right: false }; // one undo step per visit to a box
+EDITOR.textTimer = null;
+EDITOR.textPending = null;
+
+function editorTextPreferred() {
+    let saved = null;
+    try { saved = localStorage.getItem(EDITOR_TEXT_KEY); } catch (e) { /* use the default */ }
+    if (saved === "1") return true;
+    if (saved === "0") return false;
+    return window.innerHeight >= 700; // shown by default where there's room for it
+}
+function setEditorTextVisible(on, remember) {
+    document.body.classList.toggle("editor-text-open", !!on);
+    const btn = document.getElementById("editor-text-btn");
+    if (btn) {
+        btn.setAttribute("aria-pressed", String(!!on));
+        btn.classList.toggle("active", !!on);
+    }
+    if (remember) {
+        try { localStorage.setItem(EDITOR_TEXT_KEY, on ? "1" : "0"); } catch (e) { /* not remembered */ }
+    }
+    if (on) refreshEditorText(true);
+    window.dispatchEvent(new Event("resize")); // the grid gives it room
+}
+function toggleEditorText() {
+    const on = !document.body.classList.contains("editor-text-open");
+    setEditorTextVisible(on, true);
+    if (on) {
+        const box = document.getElementById("editor-text-right");
+        if (box) box.focus({ preventScroll: true });
+        const card = document.getElementById("editor-text");
+        if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" });
+    }
+}
+
+// Write the grid into the boxes, except one being typed in (so it never jumps under the cursor)
+function refreshEditorText(force) {
+    if (!EDITOR.editing || !document.body.classList.contains("editor-text-open")) return;
+    const music = gridToMusic(EDITOR.grid);
+    ["left", "right"].forEach(hand => {
+        const box = document.getElementById("editor-text-" + hand);
+        if (!box || (!force && document.activeElement === box)) return;
+        if (box.value !== music[hand]) box.value = music[hand];
+        showEditorTextProblem(hand, []);
+    });
+}
+
+function showEditorTextProblem(hand, bad) {
+    const el = document.getElementById(`editor-text-${hand}-problem`);
+    const box = document.getElementById("editor-text-" + hand);
+    if (!el) return;
+    el.hidden = !bad.length;
+    if (bad.length) {
+        const shown = bad.slice(0, 3).map(b => `"${b}"`).join(", ") + (bad.length > 3 ? ` and ${bad.length - 3} more` : "");
+        el.textContent = `Can't read ${shown}, so it's skipped.`;
+    }
+    if (box) box.setAttribute("aria-invalid", String(!!bad.length));
+}
+
+// Typing: the grid follows shortly after each change
+function onEditorTextInput(hand) {
+    if (!EDITOR.editing) return;
+    if (!EDITOR.textRecorded[hand]) {
+        recordHistory(EDITOR.history, EDITOR.grid);
+        EDITOR.textRecorded[hand] = true;
+    }
+    EDITOR.textPending = hand;
+    clearTimeout(EDITOR.textTimer);
+    EDITOR.textTimer = setTimeout(flushEditorText, 200);
+}
+function flushEditorText() {
+    clearTimeout(EDITOR.textTimer);
+    const hand = EDITOR.textPending;
+    EDITOR.textPending = null;
+    if (!hand || !EDITOR.editing) return;
+    const box = document.getElementById("editor-text-" + hand);
+    if (!box) return;
+    editorStopPreview();
+    if (EDITOR.selected && EDITOR.selected.hand === hand) EDITOR.selected = null;
+    replaceHandFromText(EDITOR.grid, hand, box.value);
+    showEditorTextProblem(hand, unreadableNoteText(box.value));
+    renderEditor(true);
+    updateEditorToolbar();
+}
+
+// --- Where "Edit notes" sits on wide screens ---
+// Beside Keys (Hands | Loop ... Edit notes | Keys) when all of it fits on one row,
+// otherwise centred underneath. Tried in place on every resize, so it follows the
+// real widths (text size included) without any flicker. Phones have their own layout.
+const WIDE_PRACTICE_BAR = "(min-width: 901px)";
+const PHONE_LANDSCAPE = "(orientation: landscape) and (max-height: 500px), (orientation: landscape) and (max-height: 600px) and (max-width: 900px)";
+function placeEditorButton() {
+    const bar = document.querySelector(".practice-bar");
+    const editor = document.querySelector(".practice-group.practice-editor");
+    const keys = document.querySelector(".practice-keyboard");
+    const hands = document.querySelector(".practice-bar .practice-group");
+    if (!bar || !editor || !keys || !hands) return;
+    const allowed = window.matchMedia(WIDE_PRACTICE_BAR).matches && !window.matchMedia(PHONE_LANDSCAPE).matches;
+    bar.classList.toggle("editor-inline", allowed);
+    if (!allowed || !bar.offsetParent) return;
+    const top = (el) => Math.round(el.getBoundingClientRect().top);
+    const oneRow = Math.abs(top(editor) - top(hands)) <= 4 && Math.abs(top(keys) - top(hands)) <= 4;
+    // ...with some room to breathe after Loop, or it looks cramped rather than tidier
+    const loop = document.querySelector(".loop-group");
+    const room = loop ? editor.getBoundingClientRect().left - loop.getBoundingClientRect().right : 0;
+    if (!oneRow || room < 32) bar.classList.remove("editor-inline");
+}
+
+// --- Opening and closing ---
 function setEditMode(on) {
+    on = !!on;
+    if (on === EDITOR.editing) return;
+    if (!on) flushEditorText(); // keep typing that hasn't reached the grid yet
+    editorStopPreview();
+    toggleEditorMenu(false);
     EDITOR.editing = on;
     document.body.classList.toggle("editor-mode", on);
-    const btn = document.getElementById("edit-toggle-btn");
-    if (btn) btn.textContent = on ? "Done editing" : "Editor Mode";
-    if (on) {
-        if (typeof stopAll === "function") stopAll(); // stop autoplay + clear falling notes first
-        loadCurrentIntoEditor();
-    } else {
-        applyEditorToInputs(); // keep edits when leaving
-        const host = document.getElementById("editor-overlay");
-        if (host) host.innerHTML = "";
+    const openBtn = document.getElementById("editor-open-btn");
+    if (openBtn) {
+        openBtn.setAttribute("aria-pressed", String(on));
+        const text = openBtn.querySelector(".editor-open-text");
+        if (text) text.textContent = on ? "Close editor" : "Edit notes";
     }
+    if (on) {
+        if (typeof stopAll === "function") stopAll(); // stop playback and clear falling notes first
+        if (typeof setButtonToPlay === "function") setButtonToPlay();
+        // Phones: the grid needs the room, so fold More away and go back to the top
+        if (!document.body.classList.contains("lower-piano") && document.body.classList.contains("controls-open")
+            && typeof toggleMoreControls === "function") toggleMoreControls(false);
+        const main = document.querySelector(".app-main");
+        if (main) main.scrollTop = 0;
+        const card = document.getElementById("piano-section");
+        if (card && card.scrollIntoView && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "start" });
+        showEditorTipIfNew();
+        setEditorTextVisible(editorTextPreferred(), false);
+        loadCurrentIntoEditor();
+        const done = document.getElementById("editor-done");
+        if (done) done.focus({ preventScroll: true });
+    } else {
+        document.body.classList.remove("editor-text-open");
+        const changed = editorHasChanges();
+        applyEditorToInputs();
+        EDITOR.selected = null;
+        EDITOR.erase = false;
+        renderEditor(false);
+        // The now-playing card says what's loaded now
+        if (changed && typeof setNowPlaying === "function") {
+            const was = (typeof nowPlaying !== "undefined" && nowPlaying) ? nowPlaying.title : "";
+            if (!EDITOR.grid.notes.length) setNowPlaying(null);
+            else if (was && was !== "Your notes") setNowPlaying({ title: /\(edited\)$/.test(was) ? was : was + " (edited)", sub: "Changed in the note editor" });
+            else setNowPlaying({ title: "Your notes", sub: "Written in the note editor" });
+        }
+        const cur = document.getElementById("currentTime");
+        if (cur) cur.textContent = "0:00";
+        const tot = document.getElementById("totalTime");
+        if (tot) tot.textContent = "0:00";
+        const range = document.getElementById("timeline");
+        if (range) { range.value = 0; if (typeof updateRangeFill === "function") updateRangeFill(range); }
+        if (openBtn && document.activeElement && document.activeElement.closest && document.activeElement.closest(".editor-bar")) {
+            openBtn.focus({ preventScroll: true });
+        }
+    }
+    window.dispatchEvent(new Event("resize"));
 }
 function toggleEditMode() { setEditMode(!EDITOR.editing); }
 
-// Re-align the overlay after the piano changes (octave shift, extend/unextend, resize).
-// Called from updatePiano() in script.js so the grid follows the real keys.
+// Re-line the grid up with the keys after the piano changes (size, keys, resize)
 function refreshEditorLayout() {
-    if (EDITOR.editing) renderEditorOverlay(true);
+    if (EDITOR.editing) { renderEditor(true); updateEditorToolbar(); }
 }
 
-// Apply pending edits and leave edit mode. Called by the existing transport Play
-// button so the user doesn't need a separate editor Play.
+// Apply edits and close the editor (before starting playback of the piece)
 function applyAndExitEditMode() {
-    if (EDITOR.editing) setEditMode(false); // setEditMode(false) writes the edits to the inputs
+    if (EDITOR.editing) setEditMode(false);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    setEditorTool("right");
-    const lenEl = document.getElementById("editor-len-val");
-    if (lenEl) lenEl.textContent = EDITOR.defaultLen;
-    const host = document.getElementById("editor-overlay");
-    if (host) {
-        host.addEventListener("pointerdown", onEditorPointerDown);
-        host.addEventListener("contextmenu", onEditorContextMenu);
-        host.addEventListener("scroll", onEditorScroll);
-    }
-    // Resize/octave/extend re-alignment is driven by updatePiano() -> refreshEditorLayout()
-});
+// Place or remove a note at a cell (kept for scripts and tests)
+function editorToggleCell(time, noteName) {
+    if (!noteName || time < 0) return;
+    const existing = noteAt(EDITOR.grid, time, noteName, EDITOR.hand);
+    editorChange(() => {
+        if (existing) EDITOR.grid.notes.splice(EDITOR.grid.notes.indexOf(existing), 1);
+        else toggleNote(EDITOR.grid, time, noteName, EDITOR.hand, EDITOR.defaultLen);
+    });
+}
+
+if (typeof document !== "undefined") {
+    document.addEventListener("DOMContentLoaded", () => {
+        const host = editorHost();
+        if (host) {
+            host.addEventListener("pointerdown", onEditorPointerDown);
+            host.addEventListener("contextmenu", onEditorContextMenu);
+            host.addEventListener("scroll", onEditorScroll, { passive: true });
+            host.addEventListener("wheel", onEditorWheel, { passive: false });
+        }
+        document.addEventListener("keydown", onEditorKeyDown);
+        placeEditorButton();
+        const bar = document.querySelector(".practice-bar");
+        if (bar && typeof ResizeObserver === "function") {
+            let lastWidth = -1;
+            new ResizeObserver(entries => {
+                const w = Math.round(entries[0].contentRect.width);
+                if (w === lastWidth) return; // only width decides it (and placing it changes the height)
+                lastWidth = w;
+                placeEditorButton();
+            }).observe(bar);
+        }
+        window.addEventListener("resize", placeEditorButton);
+        // Text size changes widths without resizing the bar
+        new MutationObserver(placeEditorButton).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+        ["left", "right"].forEach(hand => {
+            const box = document.getElementById("editor-text-" + hand);
+            if (!box) return;
+            box.addEventListener("focus", () => { EDITOR.textRecorded[hand] = false; });
+            box.addEventListener("input", () => onEditorTextInput(hand));
+            box.addEventListener("blur", () => flushEditorText());
+        });
+        // Close the ⋯ menu on a click anywhere else
+        document.addEventListener("pointerdown", (e) => {
+            const menu = document.getElementById("editor-menu");
+            if (!menu || menu.hidden) return;
+            if (e.target.closest && (e.target.closest("#editor-menu") || e.target.closest("#editor-menu-btn"))) return;
+            toggleEditorMenu(false);
+        });
+    });
+}
 
 // Export pure functions for tests
 if (typeof module !== "undefined") {
     module.exports = {
         parseHandToNotes, musicToGrid, gridToMusic, gridTotalUnits,
-        hasNote, toggleNote, noteAt, setNoteLen, moveNote, changeNoteHand,
+        hasNote, toggleNote, noteAt, setNoteLen, maxNoteLen, moveNote, changeNoteHand,
+        replaceHandFromText, unreadableNoteText,
         insertColumn, deleteColumn, pitchRangeToRows, isBlackPitch, pianoLayout, keyAtX,
-        scaleGrid, deleteDuplicateNotes
+        scaleGrid, deleteDuplicateNotes,
+        UNIT_MS, stepsToClock, effectiveLengths, notesStartingIn, countNotesOutside, cloneGrid,
+        createHistory, recordHistory, undoHistory, redoHistory
     };
 }

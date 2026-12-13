@@ -791,8 +791,8 @@ function updateHandButtonUI(hand) {
 
 // Pause falling notes as well as countdown
 function togglePause() {
-    // If the music editor is open, apply its edits and close it first
-    if (typeof applyAndExitEditMode === "function") applyAndExitEditMode();
+    // In the note editor, play/pause listens to what's being written, without leaving it
+    if (typeof editorIsOpen === "function" && editorIsOpen()) { editorTogglePreview(); return; }
     // If nothing is playing, start autoplay
     if (scheduledNotes.length === 0) {
         const left = document.getElementById("noteInputLeft").value.trim();
@@ -872,6 +872,7 @@ function cancelHold() {
 }
 function executeStop() {
     cancelHold(); // Reset visual bar
+    if (typeof editorIsOpen === "function" && editorIsOpen()) { editorStopToStart(); return; }
     stopAll(); // Execute your original stop logic
     console.log("Playback completely stopped via long-press.");
 }
@@ -1007,6 +1008,7 @@ if (volume) {
 
 // Rewind or fast Forward
 function rewind() {
+    if (typeof editorIsOpen === "function" && editorIsOpen()) { editorNudge(-2000); return; }
     globalTime = Math.max(0, globalTime - 2000); // Jump back 2s
     // Reset audio triggers for notes that are now in the future
     for (let i = 0; i < activeNotes.length; i++) {
@@ -1040,6 +1042,7 @@ function rewind() {
     startLoop(); // render the new position (loop may be stopped if paused)
 }
 function fastForward() {
+    if (typeof editorIsOpen === "function" && editorIsOpen()) { editorNudge(2000); return; }
     globalTime += 2000; // Jump forward 2s
     // Remove any notes that are now past their window
     for (let i = 0; i < activeNotes.length; i++) {
@@ -1253,6 +1256,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         timeline.addEventListener("input", (e) => {
             updateRangeFill(e.target);
+            // In the note editor the timeline moves through what's being written
+            if (typeof editorHandleTimelineInput === "function" && editorHandleTimelineInput(e.target.value)) return;
 
             if (isScrubbingTimeline) {
                 seekTo((e.target.value / 100) * totalDuration);
@@ -1399,6 +1404,7 @@ function updateTimelineDisplay() {
     }
     const { range, cur, tot } = _tlEls;
     if (!range || !cur || !tot) return;
+    if (typeof editorIsOpen === "function" && editorIsOpen()) return; // the editor drives it then
 
     if (!isScrubbingTimeline && totalDuration > 0) {
         const percent = (globalTime / totalDuration) * 100;

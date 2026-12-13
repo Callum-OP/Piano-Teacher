@@ -33,16 +33,24 @@ Piano Teacher is available across desktop, mobile, and the web:
 - **Loop a section** — while a piece plays, press **A** where a tricky part starts and **B** where it ends; it repeats until you turn the loop off, and the looped part is highlighted on the timeline. Turn on **Speed up each repeat** to start slow and go 5% faster each time, up to 1x. Stopping or loading another piece clears the loop.
 - **Export as MIDI** — click **Export MIDI** (in Choose music, under *Import & export*) to download whatever is currently loaded — a preset, saved piece, MIDI upload, or your editor changes — as a standard `.mid` file you can open in other music apps.
 - **Help & shortcuts** — click **Help** (next to Settings) or press **?** for a getting-started guide, a list of shortcuts and tips. It opens by itself the first time the app is launched.
-- **Themes & accessibility** — Settings open in a pop-up with four tabs (Music, Display, Accessibility, Editor); every setting has a short explanation, and each tab has its own **Reset**. Choose a **Dark** or **Light** theme, turn on **High Contrast Mode** or **Reduce Motion** (which also follows your device's reduce-motion setting), and use the **−** / **+** buttons to scale text and buttons up to 140%.
+- **Themes & accessibility** — Settings open in a pop-up with three tabs (Music, Display, Accessibility); every setting has a short explanation, and each tab has its own **Reset**. Choose a **Dark** or **Light** theme, turn on **High Contrast Mode** or **Reduce Motion** (which also follows your device's reduce-motion setting), and use the **−** / **+** buttons to scale text and buttons up to 140%.
 - **Back up & share your saved list** — use **Export list** / **Import list** in Choose music (on the *Import & export* tab) to save your whole custom list to a JSON file and merge it back in on another device. Importing only adds pieces you don't already have, so it never overwrites your existing music.
 
-### Music Editor (beta)
+### Note editor
 
-Enable *Show Music Editor* in settings to reveal the **Editor Mode** button (top-right, above the stage). In the editor, the area above the real piano becomes an editable note grid aligned to the keys:
+Press **Edit notes** (under the Hands, Loop and Keys controls; inside **More** on phones) and the area above the piano becomes a note grid lined up with the keys. Time runs upward, with the start right at the keys.
 
-- Pick a **Tool** — *Left*/*Right* places a note above a key (or tap an existing note to move it to that hand), *Erase* removes a note; set a note **Length** too.
-- **Drag** a note to move it, drag its **top edge** to change its length, and **scroll** to scrub/preview (time runs upward, the start nearest the keys). It's touch-friendly.
-- Use **Load music** to pull in the current inputs, the piano's normal **Play** button to apply your edits and hear them, and **Done editing** to finish.
+- **Tap** above a key to add a note for the chosen hand (**Left** / **Right**); you hear it as it lands.
+- **Tap a note** to select it: the toolbar then shows its name, and **Left/Right**, **Length** and the bin change that note. Tap it again to let go.
+- **Drag** a note to move it, or drag its **top edge** to make it longer or shorter (it stops at the next note in that hand, so the hands stay in time). With a mouse, dragging up on empty space draws a long note.
+- **Erase** deletes notes you tap. **Undo** / **Redo** cover every change.
+- **Play** (or Space) listens from the line by the keys without leaving the editor; back, forward, stop and the timeline move through the piece.
+- The **⋯** menu has Save to My music, speeding up or slowing down the whole piece, adding or removing a step at the keys line, removing doubled notes, discarding changes and clearing.
+- A warning shows if any notes are off the keys shown, and takes you to the keyboard size.
+- **Text** shows the same notes as text, one box per hand, at the bottom. Type or change notes there and the grid follows; change the grid and the text follows. Anything it can't read is pointed out. It's on by default on taller screens and remembered.
+- On a computer: <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>, arrow keys to nudge the selected note, <kbd>Delete</kbd>, <kbd>L</kbd>/<kbd>R</kbd>/<kbd>E</kbd> for the tools, <kbd>+</kbd>/<kbd>−</kbd> for length, <kbd>Ctrl</kbd>+scroll to zoom, and right-click a note to swap its hand.
+
+**Done** keeps your changes loaded, ready to play.
 
 Alternatively, enter notes directly into the input in letter format (`A1`, `Fs3`, etc.), using `_` for rests and `+` to play several notes at once.
 
@@ -117,9 +125,6 @@ Sites with MIDI files you can upload include:
 Planned features and known issues, in order of priority (highest first).
 
 ### Top features to consider
-
-**Expand Music Editor**
-- Make it easier to use and understand.
 
 **UI improvements**
 - Shrink the play buttons if the screen width gets too cramped so they stay on the same level, or reduce padding/margin.

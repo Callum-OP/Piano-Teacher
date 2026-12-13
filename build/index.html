@@ -39,40 +39,74 @@
     <main class="app-main">
         <!-- Stage (falling notes over the sunset) and the piano, in one card -->
         <section class="stage-card" id="piano-section" aria-label="Piano">
-            <!-- Music editor: an "Editor Mode" that turns the area above this piano into an editable note grid -->
-            <div class="editor-bar d-flex flex-wrap align-items-center gap-2 justify-content-between">
-                <!-- Left: editing tools, grouped so related controls read together -->
-                <span class="editor-tools align-items-center flex-wrap gap-2">
-                    <span class="editor-tool-group" title="Choose which hand new notes are placed on. Tap an existing note to switch it to this hand.">
-                        <span class="form-label text-light mb-0 me-1">Hand:</span>
-                        <button type="button" class="btn btn-sm hand-toggle hand-toggle-left" id="editor-tool-left" onclick="setEditorTool('left')">Left</button>
-                        <button type="button" class="btn btn-sm hand-toggle hand-toggle-right active" id="editor-tool-right" onclick="setEditorTool('right')">Right</button>
+            <!-- Note editor: shown while editing, in place of the stage. The grid above the keys is #editor-overlay. -->
+            <div class="editor-bar" role="toolbar" aria-label="Note editor">
+                <div class="editor-bar-row">
+                    <button type="button" class="btn editor-btn editor-done" id="editor-done" onclick="setEditMode(false)" title="Finish editing (your changes stay loaded, ready to play)">
+                        <i class="bi bi-check-lg"></i><span>Done</span>
+                    </button>
+                    <span class="editor-group">
+                        <button type="button" class="btn editor-icon-btn" id="editor-undo" onclick="editorUndo()" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise"></i></button>
+                        <button type="button" class="btn editor-icon-btn" id="editor-redo" onclick="editorRedo()" aria-label="Redo" title="Redo (Ctrl+Y)" disabled><i class="bi bi-arrow-clockwise"></i></button>
                     </span>
-                    <span class="editor-tool-group">
-                        <button type="button" class="btn btn-sm editor-tool-erase" id="editor-tool-erase" onclick="toggleEraseTool()" title="Tap a note to delete it (tap Erase again to go back to placing notes)"><i class="bi bi-eraser"></i> Erase</button>
+                    <span class="editor-group editor-hands" role="group" aria-label="Hand">
+                        <button type="button" class="btn editor-seg-btn left" id="editor-hand-left" onclick="setEditorHandTool('left')" aria-pressed="false" title="New notes go to the left hand (L). With a note selected, moves it to the left hand.">Left</button>
+                        <button type="button" class="btn editor-seg-btn right active" id="editor-hand-right" onclick="setEditorHandTool('right')" aria-pressed="true" title="New notes go to the right hand (R). With a note selected, moves it to the right hand.">Right</button>
                     </span>
-                    <span class="editor-tool-group" title="How long a newly placed note is, in grid units">
-                        <span class="form-label text-light mb-0 me-1">Note length:</span>
-                        <button type="button" class="btn btn-sm btn-outline-light" onclick="changeDefaultLen(-1)" aria-label="Shorter notes">&minus;</button>
-                        <span id="editor-len-val" class="text-light">2</span>
-                        <button type="button" class="btn btn-sm btn-outline-light" onclick="changeDefaultLen(1)" aria-label="Longer notes">+</button>
+                    <button type="button" class="btn editor-icon-btn editor-erase" id="editor-erase" onclick="toggleEraseTool()" aria-pressed="false" title="Erase: tap notes to delete them (E)">
+                        <i class="bi bi-eraser"></i><span class="editor-btn-text">Erase</span>
+                    </button>
+                    <span class="editor-group editor-length" id="editor-length" role="group" aria-label="Length of new notes" title="How many steps (grid lines) a note lasts. With a note selected, changes that note.">
+                        <i class="bi bi-arrows-vertical editor-length-icon" aria-hidden="true"></i>
+                        <span class="editor-length-label" id="editor-len-label">Length</span>
+                        <button type="button" class="btn editor-icon-btn editor-step-btn" onclick="editorChangeLength(-1)" aria-label="Shorter"><i class="bi bi-dash"></i></button>
+                        <span class="editor-length-val" id="editor-len-val" aria-live="polite">2</span>
+                        <button type="button" class="btn editor-icon-btn editor-step-btn" onclick="editorChangeLength(1)" aria-label="Longer"><i class="bi bi-plus"></i></button>
                     </span>
-                    <span class="editor-tool-group" title="Speed up or slow down the whole piece currently in the editor">
-                        <span class="form-label text-light mb-0 me-1">Piece speed:</span>
-                        <button type="button" class="btn btn-sm btn-outline-light" onclick="changeSpeed(-10)" aria-label="Decrease speed">&minus;</button>
-                        <span id="editor-speed-val" class="text-light">100%</span>
-                        <button type="button" class="btn btn-sm btn-outline-light" onclick="changeSpeed(10)" aria-label="Increase speed">+</button>
+                    <button type="button" class="btn editor-icon-btn editor-delete" id="editor-delete" onclick="editorDeleteSelected()" aria-label="Delete the selected note" title="Delete the selected note (Delete)" hidden><i class="bi bi-trash3"></i></button>
+                    <button type="button" class="btn editor-warn" id="editor-off-keys" onclick="editorShowKeySizes()" title="Some notes are above or below the keys shown. Choose more keys under More." hidden>
+                        <i class="bi bi-exclamation-triangle"></i><span class="editor-off-keys-text"></span><span class="editor-off-keys-count"></span>
+                    </button>
+                    <span class="editor-spacer"></span>
+                    <button type="button" class="btn editor-icon-btn editor-text-btn" id="editor-text-btn" onclick="toggleEditorText()" aria-pressed="false" aria-controls="editor-text" title="Show the notes as text, to type or change them">
+                        <i class="bi bi-input-cursor-text"></i><span class="editor-btn-text">Text</span>
+                    </button>
+                    <span class="editor-group editor-zoom" role="group" aria-label="Zoom">
+                        <button type="button" class="btn editor-icon-btn" id="editor-zoom-out" onclick="editorZoom(-1)" aria-label="Zoom out" title="Zoom out (Ctrl + scroll)"><i class="bi bi-zoom-out"></i></button>
+                        <button type="button" class="btn editor-icon-btn" id="editor-zoom-in" onclick="editorZoom(1)" aria-label="Zoom in" title="Zoom in (Ctrl + scroll)"><i class="bi bi-zoom-in"></i></button>
                     </span>
-                </span>
-                <!-- Right: whole-grid actions and the mode toggle -->
-                <span class="d-flex align-items-center flex-wrap gap-2">
-                    <span class="editor-tools align-items-center flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadCurrentIntoEditor()" title="Discard any unsaved edits here and reload from the notes in Choose music (useful if you picked a different preset, imported a MIDI, etc. while editing)">Reload from inputs</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="removeDuplicateNotes()" title="Advanced: remove notes on the selected hand that duplicate a note the other hand plays at the same time">Remove duplicates</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearEditor()" title="Erase the whole piece currently in the editor">Clear all</button>
+                    <span class="editor-menu-wrap">
+                        <button type="button" class="btn editor-icon-btn" id="editor-menu-btn" onclick="toggleEditorMenu()" aria-haspopup="true" aria-expanded="false" aria-controls="editor-menu" aria-label="More editing options" title="More options"><i class="bi bi-three-dots"></i></button>
+                        <div class="editor-menu" id="editor-menu" role="menu" hidden>
+                            <button type="button" role="menuitem" onclick="editorMenuAction(editorSave)"><i class="bi bi-bookmark-plus"></i><span>Save to My music&hellip;</span></button>
+                            <div class="editor-menu-pair editor-menu-zoom">
+                                <span class="editor-menu-pair-label">Zoom</span>
+                                <button type="button" role="menuitem" onclick="editorZoom(-1)"><i class="bi bi-zoom-out"></i><span>Out</span></button>
+                                <button type="button" role="menuitem" onclick="editorZoom(1)"><i class="bi bi-zoom-in"></i><span>In</span></button>
+                            </div>
+                            <div class="editor-menu-sep" role="separator"></div>
+                            <div class="editor-menu-pair">
+                                <span class="editor-menu-pair-label">Whole piece</span>
+                                <button type="button" role="menuitem" onclick="editorMenuAction(() => changeSpeed(-10))"><i class="bi bi-hourglass-split"></i><span>Slower</span></button>
+                                <button type="button" role="menuitem" onclick="editorMenuAction(() => changeSpeed(10))"><i class="bi bi-lightning"></i><span>Faster</span></button>
+                            </div>
+                            <div class="editor-menu-pair">
+                                <span class="editor-menu-pair-label">At the keys line</span>
+                                <button type="button" role="menuitem" onclick="editorMenuAction(editorInsertSpace)" title="Push everything after the line by the keys one step later"><i class="bi bi-arrows-expand"></i><span>Add a step</span></button>
+                                <button type="button" role="menuitem" onclick="editorMenuAction(editorRemoveSpace)" title="Pull everything after the line by the keys one step earlier"><i class="bi bi-arrows-collapse"></i><span>Remove a step</span></button>
+                            </div>
+                            <button type="button" role="menuitem" id="editor-menu-doubled" onclick="editorMenuAction(removeDuplicateNotes)" title="Delete notes in this hand that the other hand also plays at the same moment"><i class="bi bi-intersect"></i><span>Remove notes doubled in the right hand</span></button>
+                            <div class="editor-menu-sep" role="separator"></div>
+                            <button type="button" role="menuitem" onclick="editorMenuAction(editorDiscardChanges)"><i class="bi bi-arrow-return-left"></i><span>Discard changes</span></button>
+                            <button type="button" role="menuitem" class="editor-menu-danger" onclick="editorMenuAction(clearEditor)"><i class="bi bi-trash3"></i><span>Clear all notes</span></button>
+                        </div>
                     </span>
-                    <button class="btn btn-sm btn-outline-primary" id="edit-toggle-btn" onclick="toggleEditMode()">Editor Mode</button>
-                </span>
+                </div>
+                <div class="editor-tip" id="editor-tip" hidden>
+                    <span><b>Tap</b> above a key to add a note &middot; <b>tap</b> a note to select it &middot; <b>drag</b> to move &middot; drag its <b>top edge</b> to make it longer &middot; <b>play</b> to hear it</span>
+                    <button type="button" class="btn editor-tip-close" onclick="hideEditorTip()" aria-label="Hide this tip"><i class="bi bi-x-lg"></i></button>
+                </div>
+                <div class="editor-status" id="editor-status" role="status" hidden></div>
             </div>
             <!-- Everything from the top of the stage down to the keys: falling notes are clipped to this box -->
             <div class="stage-area">
@@ -93,8 +127,7 @@
                     <div class="countdown" id="countdown" aria-live="polite">Starting in 5...</div>
                 </div>
             <!-- Editable note grid, sits directly above the real piano keys when editing -->
-            <div id="editor-overlay" class="editor-overlay" aria-hidden="true"></div>
-            <p class="editor-hint small text-light mb-1" style="display:none;">Pick a tool — Left/Right places a note above a key (or tap a note to move it to that hand); Erase removes a note (tap Erase again to go back). Drag a note to move it, drag its top edge to change its length, scroll to scrub, and press the piano's Play button to hear it.</p>
+            <div id="editor-overlay" class="editor-overlay" aria-label="Note grid: time goes up from the keys"></div>
                 <div class="piano-frame">
             <svg id="piano" viewBox="0 0 844 91" role="img" aria-label="Piano keyboard" preserveAspectRatio="xMidYMid meet">
                 <!-- Keys are drawn by keyboard.js, for the size chosen in More -->
@@ -227,7 +260,32 @@
                 </div>
                 </div>
             </div>
+            <div class="practice-group practice-editor">
+                <button type="button" class="btn practice-editor-btn" id="editor-open-btn" onclick="toggleEditMode()" aria-pressed="false" title="Write or change the notes on a grid above the keys">
+                    <i class="bi bi-pencil-square"></i><span class="editor-open-text">Edit notes</span>
+                </button>
+            </div>
             <span id="loop-message" class="loop-message" role="status" hidden></span>
+        </section>
+
+        <!-- Note editor: the same notes as text, to type or change (kept in step with the grid) -->
+        <section class="editor-text-card" id="editor-text" aria-label="Notes as text">
+            <div class="editor-text-fields">
+                <div class="editor-text-field left">
+                    <label for="editor-text-left">Left hand</label>
+                    <textarea id="editor-text-left" rows="2" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="e.g. C3__,E3_,F3+A3__" aria-describedby="editor-text-format editor-text-left-problem"></textarea>
+                    <small class="editor-text-problem" id="editor-text-left-problem" hidden></small>
+                </div>
+                <div class="editor-text-field right">
+                    <label for="editor-text-right">Right hand</label>
+                    <textarea id="editor-text-right" rows="2" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="e.g. C4_,E4_,G4+C5__" aria-describedby="editor-text-format editor-text-right-problem"></textarea>
+                    <small class="editor-text-problem" id="editor-text-right-problem" hidden></small>
+                </div>
+            </div>
+            <p class="editor-text-format" id="editor-text-format">
+                Letter and octave, e.g. <code>C4</code>, <code>Fs3</code> for F&#9839;3 &middot; commas between notes &middot;
+                each <code>_</code> holds a step &middot; an entry of just <code>_</code> is a rest &middot; <code>+</code> plays notes together
+            </p>
         </section>
     </main>
 
@@ -311,7 +369,7 @@
                 </div>
                 <div class="library-write-actions">
                     <button type="button" class="btn btn-sm btn-outline-danger" id="clear" onclick="clearAutoPlay();">Clear notes</button>
-                    <span class="library-text library-editor-hint">Prefer placing notes on a grid? Turn on <b>Show Music Editor</b> in Settings.</span>
+                    <button type="button" class="btn btn-sm library-editor-link" onclick="closeLibrary(); setEditMode(true);"><i class="bi bi-pencil-square"></i> Place notes on a grid instead</button>
                 </div>
             </div>
         </div>
@@ -336,7 +394,6 @@
             <button type="button" class="dialog-tab active" role="tab" data-tab="music" id="settings-tab-music" aria-controls="settings-pane-music" aria-selected="true">Music</button>
             <button type="button" class="dialog-tab" role="tab" data-tab="display" id="settings-tab-display" aria-controls="settings-pane-display" aria-selected="false" tabindex="-1">Display</button>
             <button type="button" class="dialog-tab" role="tab" data-tab="accessibility" id="settings-tab-accessibility" aria-controls="settings-pane-accessibility" aria-selected="false" tabindex="-1">Accessibility</button>
-            <button type="button" class="dialog-tab" role="tab" data-tab="saved" id="settings-tab-saved" aria-controls="settings-pane-saved" aria-selected="false" tabindex="-1">Editor</button>
         </div>
 
         <div class="dialog-body">
@@ -445,20 +502,6 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Music editor -->
-            <div class="dialog-pane" role="tabpanel" id="settings-pane-saved" aria-labelledby="settings-tab-saved" hidden>
-                <div class="settings-pane-head">
-                    <p>Write and change music on a grid above the piano. Your saved music and backups are under <b>Choose music</b>.</p>
-                </div>
-                <div class="settings-list">
-                    <div class="form-check form-switch custom-deck-switch">
-                        <input class="form-check-input" type="checkbox" id="show-editor" aria-describedby="hint-show-editor">
-                        <label class="form-check-label" for="show-editor">Show Music Editor</label>
-                        <small class="settings-hint" id="hint-show-editor">Add an Editor Mode button above the piano for writing and changing notes (beta).</small>
-                    </div>
-                </div>
-            </div>
         </div>
 
         <div class="dialog-foot">
@@ -515,8 +558,8 @@
                     </li>
                     <li class="help-optional">
                         <b>Write your own (optional).</b>
-                        Type notes in <b>Choose music</b> under <b>Write notes</b>, or turn on <b>Show Music Editor</b> in
-                        Settings to place them on a grid.
+                        Press <b>Edit notes</b> (under <b>More</b> on phones) to place notes on a grid
+                        above the keys, or type them in <b>Choose music</b> under <b>Write notes</b>.
                     </li>
                 </ol>
             </div>
@@ -542,11 +585,18 @@
                     <dt><code>_</code></dt><dd>Wait one step (a rest)</dd>
                     <dt><code>+</code></dt><dd>Play notes together, such as <code>C4+E4+G4</code></dd>
                 </dl>
-                <h3 class="help-group">Music Editor</h3>
+                <h3 class="help-group">Note editor (Edit notes)</h3>
                 <dl class="help-keys">
-                    <dt>Tap above a key</dt><dd>Place a note for the chosen hand</dd>
-                    <dt>Drag a note</dt><dd>Move it; drag its top edge to change its length</dd>
-                    <dt>Scroll</dt><dd>Move through the piece</dd>
+                    <dt>Tap above a key</dt><dd>Add a note for the chosen hand (it takes the last length you set)</dd>
+                    <dt>Tap a note</dt><dd>Select it: Left/Right, Length and the bin then change that note</dd>
+                    <dt>Drag a note</dt><dd>Move it; drag its top edge to make it longer or shorter</dd>
+                    <dt>Play, <kbd>Space</kbd></dt><dd>Hear it from the line by the keys, without leaving the editor</dd>
+                    <dt><kbd>Ctrl</kbd> <kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>Undo / redo</dd>
+                    <dt>Arrow keys</dt><dd>Nudge the selected note (<kbd>Shift</kbd> for bigger steps)</dd>
+                    <dt><kbd>Delete</kbd></dt><dd>Delete the selected note</dd>
+                    <dt><kbd>L</kbd> <kbd>R</kbd> <kbd>E</kbd></dt><dd>Left hand, right hand, erase</dd>
+                    <dt><kbd>Ctrl</kbd> + scroll</dt><dd>Zoom in and out</dd>
+                    <dt>Text</dt><dd>Show the notes as text for each hand: type or change them there and the grid follows</dd>
                 </dl>
             </div>
 

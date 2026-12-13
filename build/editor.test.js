@@ -2,7 +2,9 @@ const {
     parseHandToNotes, musicToGrid, gridToMusic, gridTotalUnits,
     hasNote, toggleNote, noteAt, setNoteLen, moveNote, changeNoteHand,
     insertColumn, deleteColumn, pitchRangeToRows, isBlackPitch, pianoLayout, keyAtX,
-    scaleGrid, deleteDuplicateNotes
+    scaleGrid, deleteDuplicateNotes, replaceHandFromText, unreadableNoteText,
+    UNIT_MS, stepsToClock, effectiveLengths, notesStartingIn, countNotesOutside, cloneGrid,
+    createHistory, recordHistory, undoHistory, redoHistory
 } = require('./editor.js');
 
 // Compare a grid's notes regardless of order
@@ -59,7 +61,7 @@ test('gridToMusic uses each note\'s length for its trailing underscores', () => 
             { time: 2, note: 'E4', hand: 'right', len: 2 }
         ]
     };
-    expect(gridToMusic(grid)).toEqual({ left: 'C4__', right: 'G4__E4__' });
+    expect(gridToMusic(grid)).toEqual({ left: 'C4__', right: 'G4__,E4__' });
 });
 
 test('a note\'s length controls how many underscores it gets', () => {
@@ -124,19 +126,37 @@ test('setNoteLen on the last note sets its trailing length and clamps to >= 1', 
     expect(g.notes[0].len).toBe(1);
 });
 
-test('setNoteLen on a non-last note ripples its hand so length becomes real spacing', () => {
+test('setNoteLen stops at the next note in the hand, and never moves other notes', () => {
     const g = {
         notes: [
             { time: 0, note: 'C4', hand: 'right', len: 2 },
-            { time: 2, note: 'D4', hand: 'right', len: 2 },
-            { time: 2, note: 'G3', hand: 'left', len: 2 } // other hand: must stay put
+            { time: 4, note: 'D4', hand: 'right', len: 2 },
+            { time: 2, note: 'G3', hand: 'left', len: 2 }
         ]
     };
-    expect(gridToMusic(g).right).toBe('C4__D4__');
-    setNoteLen(g, g.notes[0], 4); // C4's gap was 2; make it 4
-    expect(g.notes[1].time).toBe(4); // D4 pushed later by 2
-    expect(g.notes[2].time).toBe(2); // left hand unaffected
-    expect(gridToMusic(g).right).toBe('C4____D4__'); // C4 now has 4 underscores
+    expect(gridToMusic(g).right).toBe('C4__,__,D4__');   // C4, a rest, then D4
+    setNoteLen(g, g.notes[0], 3);
+    expect(gridToMusic(g).right).toBe('C4___,_,D4__');
+    setNoteLen(g, g.notes[0], 9);                         // only room for 4
+    expect(g.notes[0].len).toBe(4);
+    expect(gridToMusic(g).right).toBe('C4____,D4__');
+    expect(g.notes.map(n => n.time)).toEqual([0, 4, 2]);  // nothing moved
+});
+
+test('a short note followed by silence keeps its length through a round trip', () => {
+    const g = musicToGrid('', 'C4_,___,E4__');
+    const lens = effectiveLengths(g);
+    expect(g.notes.map(n => lens.get(n))).toEqual([1, 2]);
+    expect(g.notes.map(n => n.time)).toEqual([0, 4]);
+    expect(gridToMusic(g).right).toBe('C4_,___,E4__');
+});
+
+test('a note squeezed by a later one is cut short, and gets its length back when that one moves', () => {
+    const g = musicToGrid('', 'C4____');
+    toggleNote(g, 2, 'E4', 'right', 1);
+    expect(effectiveLengths(g).get(g.notes[0])).toBe(2);
+    moveNote(g, g.notes[1], 6, 'E4', 'right');
+    expect(effectiveLengths(g).get(g.notes[0])).toBe(4);
 });
 
 test('moveNote relocates a note in time, pitch and hand', () => {
@@ -326,4 +346,99 @@ test('deleteDuplicateNotes does nothing when there are no duplicates', () => {
     const before = noteKeys(grid);
     deleteDuplicateNotes(grid, 'left');
     expect(noteKeys(grid)).toEqual(before);
+});
+
+//------------------------
+// Note editor helpers
+
+test('a step is 75 ms, and clocks read minutes, seconds and tenths', () => {
+    expect(UNIT_MS).toBe(75);
+    expect(stepsToClock(0)).toBe('0:00.0');
+    expect(stepsToClock(40)).toBe('0:03.0');   // 40 x 75 ms = 3 s
+    expect(stepsToClock(810)).toBe('1:00.8');
+});
+
+test('effectiveLengths: the gap to the next note in the same hand, or the last note\'s own length', () => {
+    const grid = musicToGrid('C3____', 'C4__E4___');
+    const lens = effectiveLengths(grid);
+    const byNote = (name) => lens.get(grid.notes.find(n => n.note === name));
+    expect(byNote('C4')).toBe(2);
+    expect(byNote('E4')).toBe(3);
+    expect(byNote('C3')).toBe(4);   // the other hand doesn't cut it short
+});
+
+test('notesStartingIn includes the end of the span but not the start', () => {
+    const grid = musicToGrid('', 'C4_,D4_,E4_,F4_');
+    expect(notesStartingIn(grid, -0.001, 0).map(n => n.note)).toEqual(['C4']);
+    expect(notesStartingIn(grid, 0, 2).map(n => n.note)).toEqual(['D4', 'E4']);
+    expect(notesStartingIn(grid, 3, 10)).toEqual([]);
+});
+
+test('countNotesOutside counts notes above or below the keys shown', () => {
+    const grid = musicToGrid('C1_', 'C4_,C8_');
+    expect(countNotesOutside(grid, 24, 72)).toBe(2);   // C2..C6 shown
+    expect(countNotesOutside(grid, 9, 96)).toBe(0);    // all 88
+});
+
+test('cloneGrid copies the notes, so changing the copy leaves the original alone', () => {
+    const grid = musicToGrid('', 'C4_');
+    const copy = cloneGrid(grid);
+    copy.notes[0].note = 'D4';
+    expect(grid.notes[0].note).toBe('C4');
+});
+
+describe('undo and redo', () => {
+    test('undo goes back one change at a time, and redo forward again', () => {
+        const h = createHistory();
+        let grid = musicToGrid('', 'C4_');
+        recordHistory(h, grid); toggleNote(grid, 2, 'E4', 'right');
+        recordHistory(h, grid); toggleNote(grid, 4, 'G4', 'right');
+        expect(grid.notes).toHaveLength(3);
+        grid = undoHistory(h, grid);
+        expect(grid.notes.map(n => n.note)).toEqual(['C4', 'E4']);
+        grid = undoHistory(h, grid);
+        expect(grid.notes.map(n => n.note)).toEqual(['C4']);
+        expect(undoHistory(h, grid)).toBeNull();      // nothing left to undo
+        grid = redoHistory(h, grid);
+        expect(grid.notes.map(n => n.note)).toEqual(['C4', 'E4']);
+    });
+
+    test('a new change after undoing clears what could be redone', () => {
+        const h = createHistory();
+        let grid = musicToGrid('', 'C4_');
+        recordHistory(h, grid); toggleNote(grid, 2, 'E4', 'right');
+        grid = undoHistory(h, grid);
+        recordHistory(h, grid); toggleNote(grid, 2, 'F4', 'right');
+        expect(redoHistory(h, grid)).toBeNull();
+    });
+
+    test('history keeps a limited number of steps', () => {
+        const h = createHistory();
+        const grid = musicToGrid('', 'C4_');
+        for (let i = 0; i < 250; i++) recordHistory(h, grid);
+        expect(h.past.length).toBe(200);
+    });
+});
+
+describe('notes as text', () => {
+    test('notes are written with commas between them, and a leading rest stays first', () => {
+        expect(gridToMusic(musicToGrid('__,C4_', 'C4_D4+F4__')).right).toBe('C4_,D4+F4__');
+        expect(gridToMusic(musicToGrid('__,C4_', '')).left).toBe('__,C4_');
+    });
+
+    test('typing one hand replaces only that hand', () => {
+        const g = musicToGrid('C3____', 'E4__G4__');
+        replaceHandFromText(g, 'right', 'A4_,B4_');
+        expect(noteKeys(g)).toEqual(['0:left:C3', '0:right:A4', '1:right:B4']);
+        expect(gridToMusic(g).left).toBe('C3____');
+        replaceHandFromText(g, 'left', '');
+        expect(g.notes.every(n => n.hand === 'right')).toBe(true);
+    });
+
+    test('text that isn\'t notes is pointed out', () => {
+        expect(unreadableNoteText('C4_,E4__,G4+C5')).toEqual([]);
+        expect(unreadableNoteText('c4, fs3 __, g#4')).toEqual([]);
+        expect(unreadableNoteText('C4,H4,E4!')).toEqual(['H4', '!']);
+        expect(unreadableNoteText('')).toEqual([]);
+    });
 });

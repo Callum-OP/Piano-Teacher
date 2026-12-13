@@ -558,72 +558,414 @@ svg#piano .c-label {
 }
 
 /* ==========================================
-   MUSIC EDITOR (in-page edit mode)
+   NOTE EDITOR (Edit notes)
+   While editing, a toolbar and a note grid take the stage's place, above the keys.
    ========================================== */
-/* The editor toolbar/button only appears when enabled in settings (opt-in) */
 .editor-bar {
-    margin-bottom: 6px;
-    display: none !important;
-}
-body.editor-available .editor-bar {
-    display: flex !important;
-}
-/* The editing tools only appear once you're in edit mode */
-.editor-tools {
     display: none;
 }
-body.editor-mode .editor-tools {
+body.editor-mode .editor-bar {
+    display: block;
+}
+.editor-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+}
+.editor-group {
     display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
-.editor-hint {
-    color: #cfd6e0;
-    opacity: 0.8;
+.editor-spacer {
+    flex: 1 1 auto;
 }
-body.editor-mode .editor-hint {
-    display: block !important;
+/* Buttons: quiet outlines, like the rest of the bars */
+.editor-bar .editor-btn,
+.editor-bar .editor-icon-btn,
+.editor-bar .editor-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: calc(32px * var(--ui-scale-factor));
+    height: calc(32px * var(--ui-scale-factor));
+    padding: 0 8px !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: var(--text) !important;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: none !important;
 }
-/* Erase tool button (active = filled danger) */
-.editor-tool-erase {
-    border: 2px solid #c9c9c9;
-    color: #d6a2a2;
-    background: transparent;
+.editor-btn i,
+.editor-icon-btn i {
+    font-size: calc(1rem * var(--ui-scale-factor));
+}
+.editor-bar .editor-btn span,
+.editor-bar .editor-icon-btn span,
+.editor-bar .editor-seg-btn {
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+}
+.editor-btn:hover,
+.editor-icon-btn:hover:not(:disabled),
+.editor-seg-btn:hover {
+    border-color: var(--accent-3) !important;
+}
+.editor-icon-btn:disabled {
+    opacity: 0.35;
+}
+/* Done: the way out, so it stands out */
+.editor-btn.editor-done {
+    background: var(--accent-3) !important;
+    border-color: var(--accent-3) !important;
+    color: #16110a !important;
+    font-weight: 700;
+    padding: 0 12px !important;
+}
+.editor-btn.editor-done span {
+    font-weight: 700;
+}
+/* Left / Right: one control in two halves, in the hands' colours */
+.editor-hands {
+    gap: 0;
+}
+.editor-hands .editor-seg-btn:first-child {
+    border-radius: 8px 0 0 8px !important;
+}
+.editor-hands .editor-seg-btn:last-child {
+    border-radius: 0 8px 8px 0 !important;
+    margin-left: -1px;
+}
+.editor-seg-btn {
+    min-width: calc(48px * var(--ui-scale-factor));
     opacity: 0.6;
 }
-.editor-tool-erase.active {
-    border-color: #dc3545;
-    color: #fff;
-    background: #dc3545;
+.editor-seg-btn.left.active {
     opacity: 1;
+    border-color: var(--highlightAlt-2) !important;
+    color: var(--highlightAlt-2) !important;
+    box-shadow: inset 0 0 0 1px var(--highlightAlt-2) !important;
+    position: relative;
+}
+.editor-seg-btn.right.active {
+    opacity: 1;
+    border-color: var(--highlight-2) !important;
+    color: var(--highlight-2) !important;
+    box-shadow: inset 0 0 0 1px var(--highlight-2) !important;
+    position: relative;
+}
+.editor-icon-btn.editor-erase.active {
+    background: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: #fff !important;
+}
+.editor-icon-btn.editor-delete {
+    color: #ff8a93 !important;
+}
+/* Length: "Length − 2 +", or the selected note's name instead of "Length" */
+.editor-length {
+    gap: 4px;
+    padding-left: 6px;
+}
+.editor-length-label {
+    font-size: calc(0.72rem * var(--ui-scale-factor)) !important;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    min-width: 3.4em;
+    text-align: right;
+}
+.editor-length-label.is-selected {
+    color: var(--accent-3);
+    text-transform: none;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+}
+.editor-length-val {
+    min-width: 2ch;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.editor-icon-btn.editor-step-btn {
+    min-width: calc(28px * var(--ui-scale-factor));
+    width: calc(28px * var(--ui-scale-factor));
+    padding: 0 !important;
+}
+/* Notes off the keyboard shown */
+.editor-bar .editor-warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: calc(28px * var(--ui-scale-factor));
+    padding: 0 10px !important;
+    border: 1px solid rgba(255, 193, 7, 0.5) !important;
+    border-radius: 999px !important;
+    background: rgba(255, 193, 7, 0.12) !important;
+    color: #ffd666 !important;
+    font-size: calc(0.78rem * var(--ui-scale-factor)) !important;
+}
+.editor-warn span {
+    font-size: inherit !important;
+}
+.editor-warn[hidden],
+.editor-icon-btn[hidden] {
+    display: none !important;
+}
+/* The ⋯ menu */
+.editor-menu-wrap {
+    position: relative;
+}
+.editor-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    min-width: 290px;
+    max-width: calc(100vw - 24px);
+    padding: 6px;
+    background: #17141f;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.editor-menu[hidden] {
+    display: none;
+}
+.editor-menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font-size: calc(0.88rem * var(--ui-scale-factor));
+}
+.editor-menu button span {
+    font-size: inherit !important;
+}
+.editor-menu button:hover,
+.editor-menu button:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+    outline: none;
+}
+.editor-menu button i {
+    width: 1.1em;
+    color: var(--text-dim);
+}
+.editor-menu .editor-menu-danger,
+.editor-menu .editor-menu-danger i {
+    color: #ff8a93;
+}
+.editor-menu-sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: rgba(255, 255, 255, 0.1);
+}
+.editor-menu-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+.editor-menu-pair-label {
+    grid-column: 1 / -1;
+    padding: 6px 10px 0;
+    font-size: calc(0.7rem * var(--ui-scale-factor)) !important;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+/* First-time tip, and short messages after menu actions: they float over the top
+   of the grid so they never take room from it */
+.editor-bar {
+    position: relative;
+    z-index: 5;
+}
+.editor-tip {
+    position: absolute;
+    top: 100%;
+    left: 8px;
+    right: 8px;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    background: rgba(23, 20, 31, 0.94);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    color: var(--text-dim);
+    pointer-events: none; /* taps go through to the grid... */
+}
+.editor-tip .editor-tip-close {
+    pointer-events: auto; /* ...except on its close button */
+}
+.editor-tip[hidden],
+.editor-status[hidden] {
+    display: none;
+}
+.editor-tip span {
+    font-size: calc(0.78rem * var(--ui-scale-factor)) !important;
+    line-height: 1.35;
+}
+.editor-tip b {
+    color: var(--text);
+    font-weight: 600;
+}
+.editor-tip-close {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 2px 6px !important;
+    border: none !important;
+    background: transparent !important;
+    color: var(--text-dim) !important;
+}
+.editor-status {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 8px;
+    max-width: calc(100% - 24px);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(23, 20, 31, 0.94);
+    border: 1px solid var(--accent-3);
+    color: var(--accent-3);
+    font-size: calc(0.8rem * var(--ui-scale-factor));
+    text-align: center;
+    pointer-events: none;
+}
+/* A tip being shown pushes the message below it */
+.editor-tip:not([hidden]) ~ .editor-status {
+    margin-top: 64px;
+}
+.editor-menu {
+    overflow-y: auto;
+}
+.editor-length-icon,
+.editor-off-keys-count,
+.editor-menu .editor-menu-zoom {
+    display: none;
+}
+/* Narrow screens (phones): fit the toolbar on one line where possible */
+@container app (max-width: 56em) {
+    .editor-bar .editor-btn-text,
+    .editor-bar .editor-off-keys-text,
+    .editor-bar .editor-zoom,
+    .editor-length-label:not(.is-selected) {
+        display: none !important;
+    }
+    .editor-length-icon,
+    .editor-off-keys-count {
+        display: inline;
+    }
+    .editor-menu .editor-menu-zoom {
+        display: grid;
+    }
+    .editor-length-icon {
+        color: var(--text-dim);
+        font-size: calc(0.9rem * var(--ui-scale-factor));
+    }
+    .editor-bar-row {
+        gap: 5px;
+        padding: 6px 8px;
+    }
+    .editor-bar .editor-seg-btn {
+        min-width: calc(42px * var(--ui-scale-factor));
+    }
+    .editor-tip span {
+        font-size: calc(0.74rem * var(--ui-scale-factor)) !important;
+    }
 }
 
-/* The editable note grid sits directly above the real piano keys */
+/* The grid: time goes up from the keys; the line by the keys is "now" */
 .editor-overlay {
     display: none;
     position: relative;
     height: 300px;
     overflow-y: auto;
     overflow-x: hidden;
-    background: rgba(0, 0, 0, 0.18);
-    border-radius: 10px;
-    /* The bottom edge lines up with the keys and acts as the playhead */
+    background: #0d0b13;
     border-bottom: 2px solid var(--accent-3);
-    margin-bottom: 4px;
+    cursor: crosshair;
+    overscroll-behavior: contain;
 }
 body.editor-mode .editor-overlay {
     display: block;
 }
+.editor-overlay.erasing {
+    cursor: pointer;
+}
 .editor-content {
     position: relative;
     width: 100%;
+    /* A line every 4 steps, and a fainter one every step when zoomed in */
+    background-image: linear-gradient(to top, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+    background-size: 100% calc(var(--step, 15px) * 4);
+    background-position: left bottom;
+}
+.editor-content.fine {
+    background-image:
+        linear-gradient(to top, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+        linear-gradient(to top, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 100% calc(var(--step, 15px) * 4), 100% var(--step, 15px);
+}
+.editor-lane {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.32);
+    pointer-events: none;
+}
+.editor-octave {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.09);
+    pointer-events: none;
+}
+.editor-sec {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px dashed rgba(255, 255, 255, 0.14);
+    padding: 1px 4px;
+    font-size: 10px;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.45);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
 }
 .editor-note {
     position: absolute;
-    border-radius: 3px;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 1px solid rgba(0, 0, 0, 0.35);
+    border-radius: 4px;
     cursor: grab;
-    touch-action: none; /* let pointer-drag move the note instead of scrolling */
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.3);
+    touch-action: none; /* dragging a note moves it rather than scrolling */
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
-/* A subtle handle at the top edge hints that you can drag to change length */
+.editor-note:active {
+    cursor: grabbing;
+}
+/* The top edge is the handle for changing a note's length */
 .editor-note::before {
     content: "";
     position: absolute;
@@ -631,7 +973,6 @@ body.editor-mode .editor-overlay {
     left: 0;
     right: 0;
     height: 4px;
-    border-radius: 3px 3px 0 0;
     background: rgba(255, 255, 255, 0.45);
     cursor: ns-resize;
 }
@@ -640,6 +981,286 @@ body.editor-mode .editor-overlay {
 }
 .editor-note.left {
     background: var(--highlightAlt);
+}
+.editor-note.selected {
+    z-index: 2;
+    outline: 2px solid #ffffff;
+    outline-offset: 1px;
+}
+.editor-note.selected::before {
+    height: 7px;
+    background: rgba(255, 255, 255, 0.85);
+}
+.editor-note-label {
+    padding-bottom: 1px;
+    font-size: 9px !important;
+    font-weight: 700;
+    line-height: 1;
+    color: rgba(0, 0, 0, 0.7);
+    white-space: nowrap;
+    pointer-events: none;
+}
+.editor-overlay.erasing .editor-note:hover {
+    opacity: 0.45;
+    cursor: pointer;
+}
+.editor-empty {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+}
+.editor-empty {
+    transform: translateY(-50%);
+}
+.editor-empty i {
+    font-size: 1.6rem;
+}
+.editor-empty.compact i {
+    display: none;
+}
+.editor-empty span {
+    font-size: calc(0.95rem * var(--ui-scale-factor)) !important;
+}
+
+/* Light theme: the toolbar goes light; the grid stays dark, like the stage */
+html.theme-light .editor-btn,
+html.theme-light .editor-icon-btn,
+html.theme-light .editor-seg-btn {
+    border-color: rgba(0, 0, 0, 0.18) !important;
+    background: #ffffff !important;
+    color: #1f2430 !important;
+}
+html.theme-light .editor-btn.editor-done {
+    background: var(--accent-3) !important;
+    border-color: var(--accent-3) !important;
+    color: #16110a !important;
+}
+html.theme-light .editor-icon-btn.editor-erase.active {
+    background: #dc3545 !important;
+    color: #fff !important;
+}
+html.theme-light .editor-menu {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+html.theme-light .editor-menu button {
+    color: #1f2430;
+}
+html.theme-light .editor-menu button:hover,
+html.theme-light .editor-menu button:focus-visible {
+    background: rgba(0, 0, 0, 0.06);
+}
+html.theme-light .editor-menu-sep {
+    background: rgba(0, 0, 0, 0.1);
+}
+html.theme-light .editor-tip,
+html.theme-light .editor-status {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: rgba(0, 0, 0, 0.12);
+    color: #4a5060;
+}
+html.theme-light .editor-status {
+    border-color: var(--accent-3);
+    color: #8a5a00;
+}
+html.theme-light .editor-tip b {
+    color: #1f2430;
+}
+html.theme-light .editor-warn {
+    color: #8a5a00 !important;
+}
+
+/* The notes as text: a card under the controls, shown with the toolbar's Text button */
+.editor-text-card {
+    display: none;
+    flex-shrink: 0;
+    width: 100%;
+    padding: 10px 14px 8px;
+    background: var(--card);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+body.editor-mode.editor-text-open .editor-text-card {
+    display: block;
+}
+.editor-text-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+}
+@container app (max-width: 40em) {
+    .editor-text-fields {
+        grid-template-columns: 1fr;
+    }
+}
+.editor-text-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.editor-text-field label {
+    font-size: calc(0.72rem * var(--ui-scale-factor));
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+.editor-text-field.left label {
+    color: var(--highlightAlt-2);
+}
+.editor-text-field.right label {
+    color: var(--highlight-2);
+}
+.editor-text-field textarea {
+    width: 100%;
+    min-height: 2.6em;
+    padding: 5px 8px;
+    resize: vertical;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: calc(0.82rem * var(--ui-scale-factor));
+    line-height: 1.35;
+}
+.editor-text-field.left textarea:focus {
+    outline: none;
+    border-color: var(--highlightAlt-2);
+}
+.editor-text-field.right textarea:focus {
+    outline: none;
+    border-color: var(--highlight-2);
+}
+.editor-text-field textarea[aria-invalid="true"] {
+    border-color: #ffc107;
+}
+.editor-text-problem {
+    color: #ffd666;
+    font-size: calc(0.75rem * var(--ui-scale-factor));
+}
+.editor-text-problem[hidden] {
+    display: none;
+}
+.editor-text-format {
+    margin: 6px 0 0;
+    color: var(--text-dim);
+    font-size: calc(0.74rem * var(--ui-scale-factor));
+    line-height: 1.4;
+}
+.editor-text-format code {
+    color: var(--text);
+    font-size: inherit;
+}
+.editor-bar .editor-icon-btn.editor-text-btn.active {
+    border-color: var(--accent-3) !important;
+    color: var(--accent-3) !important;
+}
+html.theme-light .editor-text-card {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+html.theme-light .editor-text-field textarea {
+    background: #f6f7f9;
+    border-color: rgba(0, 0, 0, 0.18);
+    color: #1f2430;
+}
+html.theme-light .editor-text-format code {
+    color: #1f2430;
+}
+html.theme-light .editor-text-problem {
+    color: #8a5a00;
+}
+/* Landscape phones: one line each, side by side, so the grid keeps its room */
+@media (orientation: landscape) and (max-height: 500px) {
+    .editor-text-card {
+        padding: 6px 10px;
+    }
+    .editor-text-fields {
+        grid-template-columns: 1fr 1fr;
+    }
+    .editor-text-field textarea {
+        min-height: 0;
+        height: 2.1em;
+        resize: none;
+        white-space: nowrap;
+        overflow-x: auto;
+    }
+    .editor-text-format {
+        display: none;
+    }
+}
+
+/* "Edit notes" in the practice bar */
+.practice-bar .practice-editor-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: calc(32px * var(--ui-scale-factor));
+    padding: 4px 14px !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: var(--text) !important;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+    white-space: nowrap;
+}
+.practice-editor-btn span {
+    font-size: inherit !important;
+}
+.practice-editor-btn:hover,
+.practice-editor-btn[aria-pressed="true"] {
+    border-color: var(--accent-3) !important;
+    color: var(--accent-3) !important;
+}
+html.theme-light .practice-editor-btn {
+    border-color: rgba(0, 0, 0, 0.2) !important;
+    background: #ffffff !important;
+    color: #1f2430 !important;
+}
+/* Desktop and tablets: centred on its own line under Hands, Loop and Keys */
+.practice-group.practice-editor {
+    flex: 1 0 100%;
+    justify-content: center;
+    padding: 0;
+    border-left: none;
+}
+/* Wide screens, when it fits (see placeEditorButton): beside Keys, on the same row */
+body .practice-bar.editor-inline .practice-group.practice-editor {
+    flex: 0 0 auto;
+    order: 1;
+    margin-left: auto;
+    padding: 0 12px 0 0;
+    border: none;
+}
+body .practice-bar.editor-inline .practice-keyboard {
+    order: 2;
+    margin-left: 0;
+}
+body .practice-bar.editor-inline .loop-message {
+    order: 3;
+}
+.practice-bar .practice-editor-btn {
+    padding: 4px 12px !important;
+}
+
+/* Choose music's Write notes tab: a way into the editor */
+.library-editor-link {
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    color: var(--text) !important;
+}
+html.theme-light .library-editor-link {
+    border-color: rgba(0, 0, 0, 0.2) !important;
+    color: #1f2430 !important;
 }
 
 /* Tempo value doubles as a "reset to 1x" button */
@@ -1369,8 +1990,6 @@ html.theme-light #octave-controls .btn {
     background: rgba(0, 0, 0, 0.04);
     border-color: rgba(0, 0, 0, 0.15);
 }
-html.theme-light .editor-hint { color: var(--text-dim); }
-html.theme-light .editor-overlay { background: rgba(0, 0, 0, 0.05); }
 html.theme-light footer { color: var(--text-dim); }
 html.theme-light .dialog-tabs,
 html.theme-light .dialog-foot {
@@ -1634,12 +2253,6 @@ body {
 .stage-card {
     display: block;
     padding: 0;
-}
-.stage-card .editor-bar {
-    padding: 10px 14px 4px;
-}
-.stage-card .editor-hint {
-    padding: 0 14px;
 }
 /* Falling notes are positioned against #note-overlay (top of this box) and fall
    to the keys; anything above the stage is clipped. */
@@ -2308,8 +2921,7 @@ html.theme-light body.music-loaded .now-playing-btn {
         display: flex;
         flex-direction: column;
     }
-    body .stage-card .editor-bar,
-    body .stage-card .editor-hint {
+    body .stage-card .editor-bar {
         flex-shrink: 0;
     }
     body .stage-area {
@@ -2392,7 +3004,6 @@ body .transport-btn.transport-play {
         flex-direction: column;
     }
     body .stage-card .editor-bar,
-    body .stage-card .editor-hint,
     body .stage-area .piano-frame {
         flex-shrink: 0;
     }
@@ -2717,7 +3328,6 @@ body .transport-btn.transport-play {
         flex-direction: column;
     }
     body .stage-card .editor-bar,
-    body .stage-card .editor-hint,
     body .stage-area .piano-frame {
         flex-shrink: 0;
     }
@@ -3258,7 +3868,6 @@ body.lower-piano.classic-controls .stage-card {
     flex-direction: column;
 }
 body.lower-piano .stage-card .editor-bar,
-body.lower-piano .stage-card .editor-hint,
 body.lower-piano .stage-area .piano-frame,
 body.lower-piano .transport-bar,
 body.lower-piano .practice-bar {
@@ -3286,4 +3895,52 @@ body.lower-piano .practice-bar {
 }
 body.lower-piano .controls-toggle {
     display: none !important;
+}
+
+/* --- "Edit notes" on phones ---
+   Upright: centred at the bottom of More. Sideways: at the right of the Loop row
+   when there's room, otherwise centred on a line of its own. */
+@media (max-width: 640px) {
+    body .practice-group.practice-editor {
+        display: flex;
+        justify-content: center;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    html.theme-light body .practice-group.practice-editor {
+        border-top-color: rgba(0, 0, 0, 0.08);
+    }
+}
+@media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (max-height: 600px) and (max-width: 900px) {
+    body .practice-group.practice-editor {
+        order: 5;
+        display: flex;
+        flex: 1 0 100%;
+        justify-content: center;
+        padding: 6px 0 4px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    html.theme-light body .practice-group.practice-editor {
+        border-top-color: rgba(0, 0, 0, 0.08);
+    }
+    @container app (min-width: 50em) {
+        /* No gap between the groups here, so the line above Loop and Edit notes runs on unbroken */
+        body.controls-open .practice-bar {
+            column-gap: 0;
+        }
+        body .practice-group:first-child {
+            padding-right: 24px;
+        }
+        body .practice-bar .loop-message {
+            padding: 0 12px;
+        }
+        body .practice-group.loop-group {
+            flex: 1 1 auto;
+        }
+        body .practice-group.practice-editor {
+            flex: 0 0 auto;
+            justify-content: flex-end;
+            padding: 4px 0 4px 16px;
+        }
+    }
 }
