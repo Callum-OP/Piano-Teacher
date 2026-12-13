@@ -142,6 +142,24 @@ function limitNotesToRange(input, minPitch, maxPitch) {
     return out.join(",");
 }
 
+// Lowest and highest pitch played in any of the given note inputs, or null if none
+function musicPitchRange(...inputs) {
+    let low = Infinity, high = -Infinity;
+    for (const input of inputs) {
+        if (!input) continue;
+        for (const entry of normalise(input).split(",")) {
+            if (!entry || /^_+$/.test(entry)) continue;
+            for (const n of parseEntry(entry).notes) {
+                const p = noteToPitch(translateNote(n.token));
+                if (p == null) continue;
+                if (p < low) low = p;
+                if (p > high) high = p;
+            }
+        }
+    }
+    return low <= high ? { low, high } : null;
+}
+
 // --- Audio voice management ---
 // Pick the oldest voices to evict so that, after adding one new voice, the total
 // stays within maxVoices. Bounds polyphony so dense passages don't overload/crackle.
@@ -207,5 +225,5 @@ function midiToNoteName(midi) {
 
 // Export code for tests
 if (typeof module !== 'undefined') {
-    module.exports = { normalise, parseEntry, formatEntry, translateNote, transformNote, formatTime, durationToUnderscores, midiToNoteName, isValidMusicInput, snapTempo, isInteractiveElement, isPointerDrag, musicMatchesQuery, filterMusic, noteToPitch, pitchToNoteName, limitNotesToRange, selectVoicesToEvict };
+    module.exports = { normalise, parseEntry, formatEntry, translateNote, transformNote, formatTime, durationToUnderscores, midiToNoteName, isValidMusicInput, snapTempo, isInteractiveElement, isPointerDrag, musicMatchesQuery, filterMusic, noteToPitch, pitchToNoteName, limitNotesToRange, musicPitchRange, selectVoicesToEvict };
 }

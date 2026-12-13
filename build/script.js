@@ -211,10 +211,19 @@ function applyPianoLimit() {
     if (rightEl) rightEl.value = limitNotesToRange(rightEl.value, range.min, range.max);
 }
 
-// Apply the limit only when the setting is enabled (called after music is loaded)
+// After music is loaded: size the piano to it (Fit Piano to Music), then drop any
+// notes still off the keys (Limit Notes to Piano Size), each only if turned on
 function maybeLimitToPianoSize() {
+    maybeFitPianoToMusic();
     const toggle = document.getElementById("limit-piano");
     if (toggle && toggle.checked) applyPianoLimit();
+}
+
+// Fit Piano to Music: show the smallest keyboard that has every note of the piece
+function maybeFitPianoToMusic() {
+    const toggle = document.getElementById("fit-piano");
+    if (!toggle || !toggle.checked || typeof fitKeyboardToMusic !== "function") return;
+    fitKeyboardToMusic(document.getElementById("noteInputLeft").value, document.getElementById("noteInputRight").value);
 }
 
 
@@ -920,7 +929,8 @@ function autoPlay() {
     if (!isValidMusicInput(left, right)) return;
 
     stopAll(); // End previous run
-    
+    maybeFitPianoToMusic(); // typed or edited notes may need a different keyboard
+
     if (audioContext.state === "suspended") audioContext.resume();
     activeNotes = [];
     scheduledNotes = [];

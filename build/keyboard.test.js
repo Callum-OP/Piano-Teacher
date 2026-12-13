@@ -1,7 +1,7 @@
 // Tests for the keyboard sizes and key layout (keyboard.js)
 const { KEYBOARD_DEFAULT, normaliseKeyboardSize, canMoveKeyboard, clampKeyboardStart, keyboardRange,
-    startForSize, keyboardRangeText, buildKeyLayout, buildKeyLabels, naturalWhiteHeight } = require('./keyboard.js');
-const { pitchToNoteName } = require('./utils.js');
+    startForSize, keyboardRangeText, buildKeyLayout, buildKeyLabels, naturalWhiteHeight, fitKeyboardToRange } = require('./keyboard.js');
+const { pitchToNoteName, noteToPitch, musicPitchRange } = require('./utils.js');
 
 const keyCount = (size, start) => {
     const r = keyboardRange(size, start);
@@ -129,5 +129,43 @@ describe('key layout', () => {
         const names = buildKeyLayout(r.low, r.high).keys.map(k => k.note);
         expect(names).toContain(pitchToNoteName(r.low));
         expect(names.every(n => /^[A-G]s?\d$/.test(n))).toBe(true);
+    });
+});
+
+describe('Fit Piano to Music', () => {
+    const fit = (left, right) => {
+        const r = musicPitchRange(left, right);
+        const f = fitKeyboardToRange(r.low, r.high);
+        return { size: f.size, range: keyboardRangeText(keyboardRange(f.size, f.start)) };
+    };
+
+    test('finds the lowest and highest note in both hands, chords and per-note lengths included', () => {
+        const r = musicPitchRange('C3________+E3__,____,G2__', 'C4+E4__,A#5_,B4');
+        expect(pitchToNoteName(r.low)).toBe('G2');
+        expect(pitchToNoteName(r.high)).toBe('As5');
+        expect(musicPitchRange('', '___')).toBe(null);
+    });
+
+    test('a short tune gets the smallest keyboard, in the octave that centres it', () => {
+        expect(fit('', 'C4__,E4__,G4__')).toEqual({ size: 25, range: 'C3–C5' });
+        expect(fit('', 'G4__,C5__,E5__')).toEqual({ size: 25, range: 'C4–C6' });
+    });
+
+    test('wider music gets more keys', () => {
+        expect(fit('C3__', 'C5__,E5__')).toEqual({ size: 37, range: 'C3–C6' });
+        expect(fit('C2__', 'C5__,E5__')).toEqual({ size: 49, range: 'C2–C6' });
+        expect(fit('C2__', 'G6__')).toEqual({ size: 61, range: 'C2–C7' });
+        expect(fit('E1__', 'G7__')).toEqual({ size: 76, range: 'E1–G7' });
+        expect(fit('A0__', 'C8__')).toEqual({ size: 88, range: 'A0–C8' });
+    });
+
+    test('every note always fits on the keyboard picked', () => {
+        for (let low = noteToPitch('A0'); low <= noteToPitch('C8'); low += 5) {
+            for (let high = low; high <= noteToPitch('C8'); high += 7) {
+                const f = fitKeyboardToRange(low, high);
+                const r = keyboardRange(f.size, f.start);
+                expect(r.low <= low && high <= r.high).toBe(true);
+            }
+        }
     });
 });

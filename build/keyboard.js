@@ -6,7 +6,7 @@
 
 if (typeof module !== "undefined" && module.exports) {
     // In Node (Jest): pull in the note helpers. In the browser they're already global.
-    var { noteToPitch, pitchToNoteName } = require("./utils.js");
+    var { noteToPitch, pitchToNoteName, musicPitchRange } = require("./utils.js");
 }
 
 const KEYBOARD_SIZES = {
@@ -103,13 +103,37 @@ function buildKeyLabels(layout) {
     return labels;
 }
 
+// Fit Piano to Music: the smallest keyboard size that has every note from low to
+// high, moved to the octave that puts the music nearest its middle. Returns
+// { size, start } (start is null for 76 and 88 keys, which don't move).
+function fitKeyboardToRange(low, high) {
+    const sizes = Object.keys(KEYBOARD_SIZES).map(Number).sort((a, b) => a - b);
+    for (const size of sizes) {
+        const spec = KEYBOARD_SIZES[size];
+        if (!spec.octaves) {
+            if (noteToPitch(spec.low) <= low && high <= noteToPitch(spec.high)) return { size, start: null };
+            continue;
+        }
+        const lowest = Math.max(LOWEST_START_OCTAVE, Math.ceil(high / 12) - spec.octaves);
+        const highest = Math.min(HIGHEST_END_OCTAVE - spec.octaves, Math.floor(low / 12));
+        if (lowest > highest) continue;
+        const middle = (low + high) / 2;
+        let best = lowest;
+        for (let s = lowest; s <= highest; s++) {
+            if (Math.abs((s + spec.octaves / 2) * 12 - middle) < Math.abs((best + spec.octaves / 2) * 12 - middle)) best = s;
+        }
+        return { size, start: best };
+    }
+    return { size: 88, start: null };
+}
+
 // White key height for a keyboard this wide (in SVG units), before fitting to the screen
 function naturalWhiteHeight(width) {
     return FULL_WHITE_H * Math.min(1, width / FULL_HEIGHT_WIDTH);
 }
 
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { KEYBOARD_SIZES, KEYBOARD_DEFAULT, normaliseKeyboardSize, canMoveKeyboard, clampKeyboardStart, keyboardRange, startForSize, keyboardRangeText, buildKeyLayout, buildKeyLabels, naturalWhiteHeight };
+    module.exports = { KEYBOARD_SIZES, KEYBOARD_DEFAULT, normaliseKeyboardSize, canMoveKeyboard, clampKeyboardStart, keyboardRange, startForSize, keyboardRangeText, buildKeyLayout, buildKeyLabels, naturalWhiteHeight, fitKeyboardToRange };
 }
 
 // --- In the page ---
@@ -123,6 +147,17 @@ if (typeof document !== "undefined") {
         keyboardState.start = clampKeyboardStart(keyboardState.size, saved.start);
     } catch (e) { /* private mode or bad data: use the default */ }
 
+    // The size the user picked (saved). Fit Piano to Music changes the keyboard shown
+    // without saving it, so turning that setting off brings the user's own size back.
+    function savedKeyboard() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(KEYBOARD_STORE) || "{}");
+            const size = normaliseKeyboardSize(saved.size);
+            return { size, start: clampKeyboardStart(size, saved.start) };
+        } catch (e) {
+            return { size: KEYBOARD_DEFAULT, start: KEYBOARD_SIZES[KEYBOARD_DEFAULT].start };
+        }
+    }
     function saveKeyboard() {
         try {
             localStorage.setItem(KEYBOARD_STORE, JSON.stringify({ size: keyboardState.size, start: keyboardState.start }));
@@ -224,6 +259,29 @@ if (typeof document !== "undefined") {
         saveKeyboard();
         if (typeof updatePiano === "function") updatePiano(); else renderKeyboard();
     }
+    // Show a keyboard without saving it (Fit Piano to Music). Redraws only on a change.
+    function showKeyboard(size, start) {
+        size = normaliseKeyboardSize(size);
+        start = clampKeyboardStart(size, start);
+        if (size === keyboardState.size && start === keyboardState.start) return false;
+        keyboardState.size = size;
+        keyboardState.start = start;
+        if (typeof updatePiano === "function") updatePiano(); else renderKeyboard();
+        return true;
+    }
+    // Size the piano to the notes in these inputs; false if there are none
+    function fitKeyboardToMusic(...inputs) {
+        const range = musicPitchRange(...inputs);
+        if (!range) return false;
+        const fit = fitKeyboardToRange(range.low, range.high);
+        showKeyboard(fit.size, fit.start);
+        return true;
+    }
+    function restoreSavedKeyboard() {
+        const saved = savedKeyboard();
+        showKeyboard(saved.size, saved.start);
+    }
+
     // The octave buttons in the More panel
     function increaseOctave() { moveKeyboard(1); }
     function decreaseOctave() { moveKeyboard(-1); }
@@ -233,6 +291,8 @@ if (typeof document !== "undefined") {
     window.setKeyboardSize = setKeyboardSize;
     window.increaseOctave = increaseOctave;
     window.decreaseOctave = decreaseOctave;
+    window.fitKeyboardToMusic = fitKeyboardToMusic;
+    window.restoreSavedKeyboard = restoreSavedKeyboard;
 
     // Draw straight away so the piano is never empty, then wire up the size picker
     renderKeyboard();

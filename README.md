@@ -23,7 +23,7 @@ Piano Teacher is available across desktop, mobile, and the web:
 
 - **Visual autoplay** — press **Choose music** on the stage, pick a preset, a saved piece or a MIDI file, then **Load and play** to watch the notes fall onto the keys that play them. The stage shows what's loaded, with a **Change** button to pick something else.
 - **One-screen layout** — a slim top bar (Settings, Help), the stage and piano, then a playback bar (play, timeline, tempo, volume) and a practice bar (hands, loop, keyboard size).
-- **Keyboard sizes** — show 25, 37, 49, 61, 76 or all 88 keys, to match your own keyboard; the smaller sizes move up and down by an octave, and your choice is remembered.
+- **Keyboard sizes** — show 25, 37, 49, 61, 76 or all 88 keys, to match your own keyboard; the smaller sizes move up and down by an octave, and your choice is remembered. Or turn on **Fit Piano to Music** (Settings → Music) and the piano picks the smallest size, in the right octave, that has every note of the piece you load or play.
 - **Layout options** (Settings → Display, both on by default) — *Lower Piano* lets the notes and piano fill the screen with the controls a scroll below; *Classic Play Controls* puts the play buttons above the timeline, with tempo and volume either side.
 - **On-screen piano** — on a large touchscreen device you can play the piano directly on screen.
 - **Choose music** — one pop-up with four tabs: **Presets** and **Saved** (each with a search box that filters by title or composer; press **Enter** to pick the first match, double-click a piece to load and play it), **Import & export** (open a MIDI file, export what's loaded as MIDI, back up your saved list) and **Write notes** (type notes for each hand).

@@ -6,6 +6,7 @@ const defaultSettings = {
     autoSort: true,
     limitMidi: false,
     limitToPianoSize: false,
+    fitPianoToMusic: false,
     enableGlow: true,
     uiScale: 1.0,
     highContrast: false,
@@ -20,7 +21,7 @@ const defaultSettings = {
 // Which settings each section's Reset button puts back. Show Music Editor has no
 // section reset (turning it off would leave editor mode), only "Reset all settings".
 const SETTING_GROUPS = {
-    music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "limitToPianoSize"] },
+    music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "fitPianoToMusic", "limitToPianoSize"] },
     display: { label: "display", keys: ["theme", "lowerPiano", "classicControls", "showLabels", "enableGlow", "performanceMode"] },
     accessibility: { label: "accessibility", keys: ["highContrast", "reduceMotion", "uiScale"] }
 };
@@ -55,6 +56,9 @@ function saveSettings(settings) {
     }
 }
 
+// Whether Fit Piano to Music was on when settings were last applied
+let fitPianoApplied = false;
+
 function applySettings(settings) {
     // Labels
     const piano = document.getElementById("piano");
@@ -78,6 +82,18 @@ function applySettings(settings) {
     // Limit notes to piano size
     const limitPiano = document.getElementById("limit-piano");
     if (limitPiano) limitPiano.checked = settings.limitToPianoSize;
+
+    // Fit Piano to Music: on, size the piano to what's loaded; off, back to the user's own size
+    const fitPiano = document.getElementById("fit-piano");
+    if (fitPiano) fitPiano.checked = !!settings.fitPianoToMusic;
+    if (!!settings.fitPianoToMusic !== fitPianoApplied) {
+        fitPianoApplied = !!settings.fitPianoToMusic;
+        if (settings.fitPianoToMusic) {
+            if (typeof maybeFitPianoToMusic === "function") maybeFitPianoToMusic();
+        } else if (typeof restoreSavedKeyboard === "function") {
+            restoreSavedKeyboard();
+        }
+    }
 
     // Handle UI Scale Application
     applyUiScale(settings.uiScale);
@@ -234,6 +250,7 @@ function initSettings() {
         "auto-sort": "autoSort",
         "limit-midi": "limitMidi",
         "limit-piano": "limitToPianoSize",
+        "fit-piano": "fitPianoToMusic",
         "toggle-glow": "enableGlow",
         "toggle-high-contrast": "highContrast",
         "toggle-performance": "performanceMode",

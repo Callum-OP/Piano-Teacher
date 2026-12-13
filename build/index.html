@@ -423,6 +423,11 @@
                         <small class="settings-hint" id="hint-limit-midi">Only read the first two tracks of a MIDI file (right hand, then left), ignoring extra instruments.</small>
                     </div>
                     <div class="form-check form-switch custom-deck-switch">
+                        <input class="form-check-input" type="checkbox" id="fit-piano" aria-describedby="hint-fit-piano">
+                        <label class="form-check-label" for="fit-piano">Fit Piano to Music</label>
+                        <small class="settings-hint" id="hint-fit-piano">Change how many keys the piano shows to suit each piece: the smallest keyboard that has all its notes. Turn off to go back to your own keyboard size.</small>
+                    </div>
+                    <div class="form-check form-switch custom-deck-switch">
                         <input class="form-check-input" type="checkbox" id="limit-piano" aria-describedby="hint-limit-piano">
                         <label class="form-check-label" for="limit-piano">Limit Notes to Piano Size</label>
                         <small class="settings-hint" id="hint-limit-piano">Drop notes that don’t fit on the piano shown, which helps on the smaller keyboard.</small>
@@ -606,7 +611,7 @@
             <div class="dialog-pane" role="tabpanel" id="help-pane-tips" aria-labelledby="help-tab-tips" hidden>
                 <ul class="help-tips">
                     <li><b>Want more room for the notes?</b> Turn on <b>Lower Piano</b> in Settings &rarr; Display: the notes and piano fill the screen, and the controls are a scroll below.</li>
-                    <li><b>Notes off the keyboard?</b> Under <b>More</b>, pick how many keys the piano shows (25 up to all 88, to match your own keyboard) and use <b>+</b> and <b>&minus;</b> to move it an octave. Or turn on <b>Limit Notes to Piano Size</b> in Settings so you only see notes that fit.</li>
+                    <li><b>Notes off the keyboard?</b> Under <b>More</b>, pick how many keys the piano shows (25 up to all 88, to match your own keyboard) and use <b>+</b> and <b>&minus;</b> to move it an octave. Or turn on <b>Fit Piano to Music</b> in Settings so the piano sizes itself to each piece, or <b>Limit Notes to Piano Size</b> so you only see notes that fit.</li>
                     <li><b>Choppy playback?</b> Turn on <b>Performance Mode</b> in Settings.</li>
                     <li><b>Hard to read?</b> Try <b>High Contrast Mode</b>, the <b>Light</b> theme, or make everything bigger with <b>UI, Text &amp; Button Scale</b>.</li>
                     <li><b>Learning a hard piece?</b> Slow the tempo right down and practise one hand at a time, then speed up as it gets easier.</li>
