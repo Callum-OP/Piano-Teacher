@@ -169,6 +169,7 @@ fetch('./music.json')
 // and the search box (both attached once).
 function initMusicSelect() {
     renderMusicOptions(""); // Full dropdown stays available for browsing
+    if (typeof renderLibraryLists === "function") renderLibraryLists(); // Choose music pop-up
 
     // Populate the note inputs when a preset is chosen from the dropdown
     musicSelect.addEventListener("change", (e) => {
@@ -250,6 +251,7 @@ function refreshMusicTitles() {
     renderMusicOptions(search ? search.value : "");
     const results = document.getElementById("presetResults");
     if (search && results && !results.hidden) renderPresetResults(search.value);
+    if (typeof renderLibraryLists === "function") renderLibraryLists();
 }
 
 // Render the live search results for the preset list
@@ -509,11 +511,11 @@ function getKeyElement(noteName) {
 // --- Play notes from input ---
 // Play sheet music automatically
 function playNotesFromInput(rawInput, hand) {
-    // Hide hero section
-    document.querySelector('.hero').classList.add('hidden');
+    // Notes are about to fall: tuck the now-playing card out of their way
+    document.body.classList.add('notes-falling');
     // Don't play if there is no input
     if (!rawInput || typeof rawInput !== "string" || rawInput.trim() === "") {
-        document.querySelector('.hero').classList.remove('hidden'); // Show hero section again if no input
+        document.body.classList.remove('notes-falling'); // Nothing to play after all
         return;
     }
     // Count down from 5 seconds
@@ -724,7 +726,38 @@ function startAutoplay() {
         return;
     }
     autoPlay();
-    location.href = '#autoplay-section';
+    // Bring the stage and piano into view (matters on phones and short windows)
+    const section = document.getElementById("piano-section");
+    if (section && section.scrollIntoView) {
+        const still = document.body.classList.contains("reduce-motion") ||
+            (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        section.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    }
+}
+
+// --- More controls (phones) ---
+// On narrow screens tempo, volume and the practice bar are folded away behind a
+// More button so the notes get more room. Opening or closing it moves the piano,
+// so the resize handler re-aims any notes already falling.
+function toggleMoreControls(open) {
+    const show = typeof open === "boolean" ? open : !document.body.classList.contains("controls-open");
+    document.body.classList.toggle("controls-open", show);
+    const btn = document.getElementById("controls-toggle");
+    if (btn) {
+        btn.setAttribute("aria-expanded", String(show));
+        const text = btn.querySelector(".controls-toggle-text");
+        if (text) text.textContent = show ? "Less" : "More";
+    }
+    window.dispatchEvent(new Event("resize"));
+    // Sideways on a phone the panel opens below the screen: glide down just enough to show it
+    if (show) {
+        const panel = document.getElementById("practice-bar");
+        if (panel && panel.scrollIntoView) {
+            const still = document.body.classList.contains("reduce-motion") ||
+                (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+            requestAnimationFrame(() => panel.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" }));
+        }
+    }
 }
 
 // --- Disable / enable a hand during autoplay ---
@@ -850,7 +883,7 @@ function executeStop() {
     console.log("Playback completely stopped via long-press.");
 }
 
-// Stop audio and any falling notes as well as countdown and reset hero
+// Stop audio and any falling notes as well as countdown, and bring back the now-playing card
 function stopAll() {
     document.body.classList.remove("is-playing"); // restore the full visual style when not playing
     document.body.classList.remove("has-piece"); // hides the loop row until a piece is loaded again
@@ -861,8 +894,7 @@ function stopAll() {
     isPaused = false; globalTime = 0; lastFrameTime = null;
     if (typeof clearLoopPoints === "function") clearLoopPoints();
     resetCountdown();
-    const hero = document.querySelector(".hero");
-    hero.classList.remove("hidden");
+    document.body.classList.remove("notes-falling");
 
     // Hide timeline
     const timelineContainer = document.querySelector(".timeline-container");
@@ -1174,9 +1206,8 @@ function clearAutoPlay() {
     stopAllNotes();
     activeNotes.length = 0;
     
-    // Reset hero section
-    const hero = document.querySelector(".hero");
-    hero.classList.remove("hidden");
+    // Bring back the now-playing card
+    document.body.classList.remove("notes-falling");
     // Reset countdown
     const countdown = document.getElementById("countdown");
     if (countdown) countdown.style.display = "none";
@@ -1242,8 +1273,7 @@ function checkIfFinished() {
     // All notes are finished if every note has elapsed past its duration
     const allDone = scheduledNotes.length > 0 && scheduledNotes.every(n => globalTime > n.scheduledStart + n.duration);
     if (allDone && !isPaused) {
-        const hero = document.querySelector(".hero");
-        hero.classList.remove("hidden");
+        document.body.classList.remove("notes-falling");
         // Change button to restart symbol since music has finished
         setButtonToRestart();
         disableWakeLock(); // No longer need to keep screen open
@@ -1285,8 +1315,8 @@ function updatePiano() {
     oc.classList.toggle("d-none", isExtended);
 
     // Set height of piano svg and card
-    if (isExtended) {piano.setAttribute("viewBox", "0 0 844 67");} 
-    else {piano.setAttribute("viewBox", "0 0 844 108");}
+    if (isExtended) {piano.setAttribute("viewBox", "0 0 844 53");} 
+    else {piano.setAttribute("viewBox", "0 0 844 91");}
     
     // Mute audio
     stopAllNotes();
@@ -1372,14 +1402,18 @@ document.addEventListener('DOMContentLoaded', () => {
 toggleExtended.addEventListener('change', () => {
     updatePiano();
 });
-// Re‑scale on window resize
+// Re-measure after the layout changes size (window resize, turning a phone, the
+// More button, switching layout preview). Only moves things: unlike updatePiano(),
+// which is for switching between 61 and 88 keys, it doesn't cut the sound.
+function relayoutPiano() {
+    updateNotePositions();
+    updateNoteTargets();
+    if (typeof refreshEditorLayout === "function") refreshEditorLayout();
+}
 let resizeTO;
 window.addEventListener('resize', () => {
     clearTimeout(resizeTO);
-    resizeTO = setTimeout(() => {
-        const isExtended = toggleExtended.checked;
-        updatePiano();
-    }, 100);
+    resizeTO = setTimeout(relayoutPiano, 100);
 });
 
 // --- Update falling notes size ---

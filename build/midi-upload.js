@@ -198,6 +198,11 @@ if (midiFileInput) midiFileInput.addEventListener("change", async (e) => {
         syncEditorFromInputsIfActive();
     }
 
+    // Show the file's name as what's loaded, and close the Choose music pop-up
+    if (typeof onMusicLoaded === "function") {
+        onMusicLoaded(file.name.replace(/\.midi?$/i, ""), "MIDI file", "midi");
+    }
+
     // Reset file input so the same file can be reselected
     e.target.value = "";
 });

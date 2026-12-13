@@ -21,21 +21,22 @@ Piano Teacher is available across desktop, mobile, and the web:
 
 ## Features
 
-- **Visual autoplay** — select a preset piece or upload a MIDI file, then click to start autoplay and see how the music is played on the keys.
+- **Visual autoplay** — press **Choose music** on the stage, pick a preset, a saved piece or a MIDI file, then **Load and play** to watch the notes fall onto the keys that play them. The stage shows what's loaded, with a **Change** button to pick something else.
+- **One-screen layout** — a slim top bar (Settings, Help), the stage and piano, then a playback bar (play, timeline, tempo, volume) and a practice bar (hands, loop, octave, 88 keys).
 - **On-screen piano** — on a large touchscreen device you can play the piano directly on screen.
-- **Search and filter** — use the search boxes above the preset and saved music lists to filter them. Matching pieces appear in a clickable list; press **Enter** to pick the first match.
+- **Choose music** — one pop-up with four tabs: **Presets** and **Saved** (each with a search box that filters by title or composer; press **Enter** to pick the first match, double-click a piece to load and play it), **Import & export** (open a MIDI file, export what's loaded as MIDI, back up your saved list) and **Write notes** (type notes for each hand).
 - **Limit notes to piano size** — enable *Limit Notes to Piano Size* in settings to automatically discard notes outside the current piano's range when loading a preset, saved piece, or MIDI file (useful on a smaller piano).
 - **Hand isolation** — use the Left/Right hand toggle buttons to silence a hand during autoplay so you can focus on one hand at a time, then re-enable it when ready.
 - **Playback control** — press the **spacebar** to play/pause autoplay (it won't trigger while you're typing in a field). Click the tempo value (e.g. `1x`) to reset the tempo. Dragging the tempo slider lands exactly where you release it; only a click/tap near the middle snaps to `1x`.
 - **Loop a section** — while a piece plays, press **A** where a tricky part starts and **B** where it ends; it repeats until you turn the loop off, and the looped part is highlighted on the timeline. Turn on **Speed up each repeat** to start slow and go 5% faster each time, up to 1x. Stopping or loading another piece clears the loop.
-- **Export as MIDI** — click **Export MIDI** (next to the MIDI upload) to download whatever is currently loaded — a preset, saved piece, MIDI upload, or your editor changes — as a standard `.mid` file you can open in other music apps.
+- **Export as MIDI** — click **Export MIDI** (in Choose music, under *Import & export*) to download whatever is currently loaded — a preset, saved piece, MIDI upload, or your editor changes — as a standard `.mid` file you can open in other music apps.
 - **Help & shortcuts** — click **Help** (next to Settings) or press **?** for a getting-started guide, a list of shortcuts and tips. It opens by itself the first time the app is launched.
-- **Themes & accessibility** — Settings open in a pop-up with four tabs (Music, Display, Accessibility, Saved music); every setting has a short explanation, and each tab has its own **Reset**. Choose a **Dark** or **Light** theme, turn on **High Contrast Mode** or **Reduce Motion** (which also follows your device's reduce-motion setting), and use the **−** / **+** buttons to scale text and buttons up to 140%.
-- **Back up & share your saved list** — use **Export list** / **Import list** in Settings (on the *Saved music* tab) to save your whole custom list to a JSON file and merge it back in on another device. Importing only adds pieces you don't already have, so it never overwrites your existing music.
+- **Themes & accessibility** — Settings open in a pop-up with four tabs (Music, Display, Accessibility, Editor); every setting has a short explanation, and each tab has its own **Reset**. Choose a **Dark** or **Light** theme, turn on **High Contrast Mode** or **Reduce Motion** (which also follows your device's reduce-motion setting), and use the **−** / **+** buttons to scale text and buttons up to 140%.
+- **Back up & share your saved list** — use **Export list** / **Import list** in Choose music (on the *Import & export* tab) to save your whole custom list to a JSON file and merge it back in on another device. Importing only adds pieces you don't already have, so it never overwrites your existing music.
 
 ### Music Editor (beta)
 
-Enable *Show Music Editor* in settings to reveal the **Editor Mode** button (top-right, above the piano). In the editor, the area above the real piano becomes an editable note grid aligned to the keys:
+Enable *Show Music Editor* in settings to reveal the **Editor Mode** button (top-right, above the stage). In the editor, the area above the real piano becomes an editable note grid aligned to the keys:
 
 - Pick a **Tool** — *Left*/*Right* places a note above a key (or tap an existing note to move it to that hand), *Erase* removes a note; set a note **Length** too.
 - **Drag** a note to move it, drag its **top edge** to change its length, and **scroll** to scrub/preview (time runs upward, the start nearest the keys). It's touch-friendly.

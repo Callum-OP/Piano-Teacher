@@ -41,14 +41,8 @@ html, body {
     color-scheme: light dark;
     min-height: 100%;
     background-color: var(--background);
-    background-image: url('background.jpg');
-    background-repeat: no-repeat; 
-    background-position: top center;
-    background-blend-mode: screen;
     color: var(--text) !important;
     font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-    /* Modern dynamic background scaling based on viewport scale */
-    background-size: clamp(140%, 40vw, 350%);
 }
 
 /* Ensure all interactive triggers instantly show pointer click feedback */
@@ -70,58 +64,11 @@ button,
 }
 
 /* ==========================================
-   HERO BANNER
-   ========================================== */
-.hero {
-    z-index: 1;
-    position: relative;
-    padding: 96px 0 72px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    text-align: center;
-    align-items: center;
-    justify-content: center;
-}
-
-.hero-overlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-.hero-title {
-    font-weight: 600;
-    font-size: clamp(2rem, 5vw, 4rem);
-    letter-spacing: 0.5px;
-    color: var(--text) !important;
-    text-shadow: 0 8px 30px rgba(0,0,0,0.35);
-}
-
-.hero-subtitle {
-    margin-top: 12px;
-    color: #bcc9da;
-    font-size: clamp(1rem, 2.5vw, 1.25rem);
-}
-
-.hero-button .btn-primary {
-    margin-top: 20px;
-    padding: 10px 18px;
-    border-radius: 10px;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
-}
-
-.hero.hidden {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-}
-
-/* ==========================================
    INTERFACE CARDS & CONTROL BAR
    ========================================== */
-.controls-card.card,
-.piano-card.card {
+.stage-card,
+.transport-bar,
+.practice-bar {
     background: var(--card);
     border: 1px solid rgba(255,255,255,0.06);
     border-radius: 16px;
@@ -154,8 +101,9 @@ button,
    card shadows) so the falling-note animation stays smooth in normal mode. The full
    glassmorphism look returns when playback stops. (Performance mode strips these
    permanently.) The per-note key glow is kept on here so its cost can be A/B tested. */
-body.is-playing .controls-card.card,
-body.is-playing .piano-card.card {
+body.is-playing .stage-card,
+body.is-playing .transport-bar,
+body.is-playing .practice-bar {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: none;
@@ -371,9 +319,16 @@ body.is-playing .piano-card.card {
 }
 
 /* Apply the color shift on hover and focus */
-#settings-btn:hover, 
-#settings-btn:focus {
+#settings-btn:hover,
+#settings-btn:focus-visible {
     color: var(--accent-3) !important;
+}
+#settings-btn .bi {
+    display: inline-block;
+    transition: transform 0.25s ease-in-out;
+}
+#settings-btn:hover .bi,
+#settings-btn:focus-visible .bi {
     transform: rotate(45deg); /* Rotates the gear on hover */
 }
 
@@ -473,23 +428,9 @@ body.is-playing .piano-card.card {
     background: var(--accent-2);
 }
 
-.timeline-container {
-    margin: 1rem 0;
-    width: 100%;
-    display: none; /* Managed by Javascript */
-}
-
 /* ==========================================
    PIANO ENVIRONMENT & KEYS
    ========================================== */
-#piano-section {
-    margin-top: 11rem;
-}
-
-#autoplay-section {
-    margin-top: 430px;
-}
-
 .piano-wrapper {
     position: relative;
     z-index: 1;
@@ -581,10 +522,6 @@ svg#piano .c-label {
 /* ==========================================
    AUTOPLAY VFX COMPONENTS
    ========================================== */
-.countdown-wrap {
-    min-height: 36px;
-}
-
 .countdown {
     position: absolute;  
     left: 50%; 
@@ -874,10 +811,7 @@ body.no-glow #stop:hover i {
 svg#piano .c-label {
     font-size: calc(9px * var(--ui-scale-factor));
 }
-.hero-title {
-    font-size: calc(clamp(2rem, 5vw, 4rem) * var(--ui-scale-factor)) !important;
-}
-.hero-subtitle, p {
+p {
     font-size: calc(1rem * var(--ui-scale-factor));
 }
 .btn, .transport button, #octave-controls .btn {
@@ -959,8 +893,9 @@ body.performance-mode {
     --danger-glow: transparent !important;
 }
 body.performance-mode *,
-body.performance-mode .controls-card,
-body.performance-mode .piano-card,
+body.performance-mode .stage-card,
+body.performance-mode .transport-bar,
+body.performance-mode .practice-bar,
 body.performance-mode .app-dialog {
     backdrop-filter: none !important;
     box-shadow: none !important;
@@ -991,8 +926,9 @@ body.high-contrast {
     background-image: none !important;
 }
 /* Cards: no white outline in high contrast, just drop the backdrop blur */
-body.high-contrast .controls-card,
-body.high-contrast .piano-card,
+body.high-contrast .stage-card,
+body.high-contrast .transport-bar,
+body.high-contrast .practice-bar,
 body.high-contrast .app-dialog {
     border: none !important;
     backdrop-filter: none !important;
@@ -1026,99 +962,6 @@ body.high-contrast .white-key.active .label,
 body.high-contrast .black-key.active .label {
     fill: #000000 !important;
     font-weight: 900 !important;
-}
-
-/* ==========================================
-   RESPONSIVE MEDIA BREAKPOINTS
-   ========================================== */
-@media (max-width: 1200px) {
-    #timeline { max-width: 400px; }
-}
-
-@media (max-width: 1000px) {
-    #timeline { max-width: 300px; }
-}
-
-@media (min-width: 800px) {
-    #tempo, #volume {
-        width: 150px;
-    }
-}
-
-@media (max-width: 720px) {
-    .transport i { font-size: 1.5rem !important; }
-    .volume-control i, #octave-controls i { font-size: 1.2rem !important; }
-    .transport button { width: 34px; height: 34px; }
-    #tempo, #volume { width: 120px; }
-    #changeOctave, #tempoVal { font-size: 0.9rem; }
-    .countdown { font-size: 16px; }
-    #timeline { max-width: 250px; }
-    html, body {
-        background-image: url('background.jpg');
-        background-size: clamp(200%, 40vw, 380%);
-    }
-}
-
-@media (max-width: 680px) {
-    #timeline { max-width: 200px; }
-}
-
-@media (max-width: 660px) {
-    .d-grid {
-        grid-template-columns: 1fr !important;
-        gap: 15px;
-        text-align: center;
-    }
-    .tempo-left, .volume-control, .extend-ocatve {
-        justify-content: center !important;
-        width: 100%;
-    }
-    .piano-wrapper {
-        -webkit-overflow-scrolling: touch;
-        padding-bottom: 20px;
-    }
-    #piano {
-        width: 100%;
-        height: auto;
-        max-width: 100%;
-    }
-    .piano-frame {
-        padding-left: 4px;
-        padding-right: 4px;
-    }
-    .hero { padding: 60px 0 20px; }
-    #timeline { max-width: 200px; }
-}
-
-@media (max-width: 600px) {
-}
-
-@media (max-width: 500px) {
-    html, body {
-        background-image: url('background-portrait.jpg');
-        background-size: clamp(100%, 40vw, 300%);
-    }
-}
-
-/* Viewport Orientations */
-@media (orientation: portrait) {
-    body { flex-direction: column; }
-    .controls-card, .piano-card, .piano-frame { margin: 0 auto; }
-    .layout, #controls {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-    }
-}
-
-@media (orientation: landscape) {
-    body {
-        flex-direction: row;
-        padding-left: env(safe-area-inset-left);
-        padding-right: env(safe-area-inset-right);
-    }
-    .main { margin-top: 200px; }
 }
 
 /* ==========================================
@@ -1446,8 +1289,8 @@ body.reduce-motion *::after {
 }
 body.reduce-motion .btn:hover,
 body.reduce-motion .btn:active,
-body.reduce-motion #settings-btn:hover,
-body.reduce-motion #settings-btn:focus {
+body.reduce-motion #settings-btn:hover .bi,
+body.reduce-motion #settings-btn:focus-visible .bi {
     transform: none !important;
 }
 html:has(body.reduce-motion) {
@@ -1460,7 +1303,7 @@ html:has(body.reduce-motion) {
         animation-iteration-count: 1 !important;
         scroll-behavior: auto !important;
     }
-    .btn:hover, .btn:active, #settings-btn:hover, #settings-btn:focus {
+    .btn:hover, .btn:active, #settings-btn:hover .bi, #settings-btn:focus-visible .bi {
         transform: none !important;
     }
 }
@@ -1488,14 +1331,12 @@ html.theme-light body.performance-mode {
     --card: #ffffff;
     --card-2: #e4e8ef;
 }
-html.theme-light .controls-card.card,
-html.theme-light .piano-card.card,
-html.theme-light .piano-frame {
+html.theme-light .stage-card,
+html.theme-light .transport-bar,
+html.theme-light .practice-bar {
     border-color: rgba(0, 0, 0, 0.08);
     box-shadow: 0 4px 14px rgba(20, 30, 50, 0.08);
 }
-html.theme-light .hero-title { text-shadow: none; }
-html.theme-light .hero-subtitle { color: var(--text-dim); }
 html.theme-light .form-control {
     background: #ffffff;
     border-color: rgba(0, 0, 0, 0.18);
@@ -1582,30 +1423,6 @@ html.theme-light .app-dialog kbd {
     opacity: 0.6;
     border: 1px dashed var(--text);
 }
-/* Row 3 of the controls card: hidden until a piece is loaded */
-.loop-row {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-body.has-piece .loop-row {
-    display: flex;
-}
-.loop-label {
-    font-weight: 600;
-    font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
-    color: var(--text);
-    white-space: nowrap;
-}
-.loop-label .bi {
-    color: var(--highlightAlt-2);
-    margin-right: 4px;
-}
 .loop-points {
     display: inline-flex;
     align-items: center;
@@ -1615,7 +1432,7 @@ body.has-piece .loop-row {
     color: var(--text-dim);
     font-size: calc(0.9rem * var(--ui-scale-factor));
 }
-.loop-row .loop-btn {
+.loop-group .loop-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -1628,11 +1445,11 @@ body.has-piece .loop-row {
     border-radius: 8px;
     white-space: nowrap;
 }
-.loop-row .loop-btn:hover:not(:disabled) {
+.loop-group .loop-btn:hover:not(:disabled) {
     border-color: var(--accent-3);
     color: var(--accent-3);
 }
-.loop-row .loop-btn:disabled {
+.loop-group .loop-btn:disabled {
     opacity: 0.4;
 }
 /* The A / B badge, then "Set start" or the marked time */
@@ -1662,21 +1479,21 @@ body.has-piece .loop-row {
     color: var(--text);
     font-weight: 600;
 }
-.loop-row .loop-toggle {
+.loop-group .loop-toggle {
     min-width: 6.5em;
     justify-content: center;
     font-weight: 700;
 }
-.loop-row .loop-toggle.active {
+.loop-group .loop-toggle.active {
     background: var(--highlightAlt-2);
     border-color: var(--highlightAlt-2);
     color: #0b1020;
 }
-.loop-row .loop-toggle.active:hover {
+.loop-group .loop-toggle.active:hover {
     color: #0b1020 !important;
     filter: brightness(1.1);
 }
-.loop-row .loop-clear {
+.loop-group .loop-clear {
     padding: 3px 9px !important;
 }
 .loop-speedup {
@@ -1701,26 +1518,1420 @@ body.has-piece .loop-row {
 .loop-message[hidden] {
     display: none;
 }
-/* The message gets a line of its own under the controls */
-.loop-message {
-    flex-basis: 100%;
-    text-align: center;
-}
-html.theme-light .loop-row {
-    border-top-color: rgba(0, 0, 0, 0.1);
-}
-html.theme-light .loop-row .loop-btn {
+html.theme-light .loop-group .loop-btn {
     background: #ffffff;
     border-color: rgba(0, 0, 0, 0.2);
 }
 html.theme-light .loop-letter {
     background: rgba(0, 0, 0, 0.08);
 }
-html.theme-light .loop-row .loop-toggle.active {
+html.theme-light .loop-group .loop-toggle.active {
     background: var(--highlightAlt-2);
     border-color: var(--highlightAlt-2);
     color: #ffffff;
 }
-html.theme-light .loop-row .loop-toggle.active:hover {
+html.theme-light .loop-group .loop-toggle.active:hover {
     color: #ffffff !important;
+}
+
+
+/* ==========================================
+   LAYOUT (1.5): top bar, stage + piano, transport bar, practice bar
+   Sizes use --ui-scale-factor. Note: the global "span" and ".btn" font-size rules
+   above use !important, so sizes for spans and buttons here need it too.
+   ========================================== */
+body {
+    margin: 0;
+}
+.app-main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px 24px;
+}
+
+/* --- Top bar --- */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 14px 24px;
+}
+.topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.topbar-logo {
+    flex-shrink: 0;
+    width: calc(26px * var(--ui-scale-factor));
+    height: calc(26px * var(--ui-scale-factor));
+    border-radius: 6px;
+}
+.topbar-title {
+    margin: 0;
+    font-size: calc(1rem * var(--ui-scale-factor));
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+.topbar-actions {
+    display: flex;
+    gap: 6px;
+}
+.topbar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: calc(30px * var(--ui-scale-factor));
+    padding: 2px 12px !important;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    color: var(--text);
+    font-size: calc(0.88rem * var(--ui-scale-factor)) !important;
+}
+.topbar-btn:hover,
+.topbar-btn:focus-visible {
+    border-color: var(--accent-3) !important;
+}
+.topbar-btn:focus-visible {
+    outline: 2px solid var(--accent-3) !important;
+    outline-offset: 2px;
+}
+.topbar-btn-text {
+    font-size: inherit !important;
+}
+
+/* --- Stage card: optional editor bar, then the stage and piano --- */
+.stage-card {
+    display: block;
+    padding: 0;
+}
+.stage-card .editor-bar {
+    padding: 10px 14px 4px;
+}
+.stage-card .editor-hint {
+    padding: 0 14px;
+}
+/* Falling notes are positioned against #note-overlay (top of this box) and fall
+   to the keys; anything above the stage is clipped. */
+.stage-area {
+    position: relative;
+    overflow: hidden;
+}
+.stage-area #note-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    z-index: 5;
+}
+.stage {
+    position: relative;
+    height: clamp(240px, calc(100vh - 430px * var(--ui-scale-factor)), 560px);
+    background-color: #120d18;
+    background-image:
+        linear-gradient(180deg, rgba(8, 7, 13, 0.35) 0%, rgba(8, 7, 13, 0) 40%, rgba(8, 7, 13, 0.25) 100%),
+        url('background.jpg');
+    background-size: cover;
+    background-position: center 72%;
+}
+/* The editor's grid takes the stage's place while editing */
+body.editor-mode .stage {
+    display: none;
+}
+.stage-card .editor-overlay {
+    margin: 0;
+    border-radius: 0;
+}
+
+/* Now playing: what's loaded, and the way to change it */
+.now-playing {
+    position: absolute;
+    z-index: 2; /* under the falling notes */
+    top: 16px;
+    left: 16px;
+    max-width: calc(100% - 32px);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 14px 12px 16px;
+    border-radius: 14px;
+    background: rgba(8, 7, 13, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    transform-origin: top left;
+    /* Always on the dark sunset, so its text stays light in every theme */
+    color: #eef2f6;
+}
+.now-playing-text {
+    min-width: 0;
+}
+.now-playing-label {
+    font-size: calc(0.7rem * var(--ui-scale-factor));
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--highlight-2);
+}
+.now-playing-title {
+    font-size: calc(1.1rem * var(--ui-scale-factor));
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.now-playing-sub {
+    font-size: calc(0.85rem * var(--ui-scale-factor));
+    color: #aab4c3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.now-playing-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px !important;
+    border-radius: 10px;
+    border: none !important;
+    background: var(--accent) !important;
+    color: #1b1b1b !important;
+    font-weight: 700;
+    font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
+}
+.now-playing-btn:hover {
+    filter: brightness(1.08);
+}
+.now-playing-btn:focus-visible {
+    outline: 2px solid var(--text) !important;
+    outline-offset: 2px;
+}
+/* Once a piece is loaded, Change is a quieter button */
+body.music-loaded .now-playing-btn {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #eef2f6 !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+/* While notes fall the card shrinks back so they stay in view */
+body.notes-falling .now-playing {
+    opacity: 0.75;
+    transform: scale(0.88);
+}
+body.notes-falling .now-playing:hover,
+body.notes-falling .now-playing:focus-within {
+    opacity: 1;
+}
+.stage .countdown {
+    top: 42%;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Piano straight under the stage, with an accent line where notes land */
+.stage-area .piano-frame {
+    display: flex;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-top: 3px solid var(--accent-3);
+    border-radius: 0;
+    background: var(--card-2);
+}
+.stage-area #piano {
+    width: 100%;
+    height: auto;
+}
+
+/* --- Transport bar --- */
+.transport-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 24px;
+    padding: 9px 20px;
+}
+.transport-buttons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.transport-btn {
+    display: inline-grid;
+    place-items: center;
+    width: calc(40px * var(--ui-scale-factor));
+    height: calc(40px * var(--ui-scale-factor));
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+}
+.transport-btn i {
+    font-size: calc(1.25rem * var(--ui-scale-factor));
+    line-height: 1;
+}
+.transport-btn:hover,
+.transport-btn:focus-visible {
+    color: var(--accent-3) !important;
+}
+.transport-btn:focus-visible {
+    outline: 2px solid var(--accent-3) !important;
+    outline-offset: 1px;
+}
+/* Play / pause: a plain white icon, bigger than the others (as in the old app) */
+.transport-btn.transport-play {
+    width: calc(46px * var(--ui-scale-factor));
+    height: calc(46px * var(--ui-scale-factor));
+}
+.transport-btn.transport-play i {
+    font-size: calc(2.1rem * var(--ui-scale-factor));
+}
+.transport-btn.transport-play .bi-arrow-counterclockwise {
+    font-size: calc(1.5rem * var(--ui-scale-factor)) !important;
+    top: 0;
+}
+#stop.transport-btn i {
+    color: var(--danger);
+}
+#stop.transport-btn {
+    border-radius: 50% !important;
+}
+.transport-btn-sm {
+    width: calc(34px * var(--ui-scale-factor));
+    height: calc(34px * var(--ui-scale-factor));
+}
+
+.timeline-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.timeline-clock {
+    flex-shrink: 0;
+    min-width: 3ch;
+    font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+}
+.timeline-group .timeline-track {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.timeline-group #timeline {
+    display: block;
+    width: 100%;
+    max-width: none;
+}
+
+.transport-sliders {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+.slider-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.slider-label {
+    margin: 0;
+    font-size: calc(0.85rem * var(--ui-scale-factor));
+    font-weight: 600;
+}
+.slider-group .range {
+    width: calc(96px * var(--ui-scale-factor));
+}
+.tempo-reset {
+    min-width: 3.2em;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+}
+
+/* --- Practice bar --- */
+.practice-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px 0;
+    padding: 10px 20px;
+}
+.practice-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.practice-group:first-child {
+    padding-left: 0;
+    border-left: none;
+}
+.practice-keyboard {
+    margin-left: auto;
+    gap: 16px;
+}
+/* Rows of controls inside a group only matter on phones (A5); elsewhere the
+   controls sit in the group as if the wrapper wasn't there */
+.practice-controls,
+.practice-row {
+    display: contents;
+}
+.practice-label-phone {
+    display: none;
+}
+.practice-label {
+    font-size: calc(0.72rem * var(--ui-scale-factor)) !important;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+.practice-bar .hand-toggle {
+    min-height: calc(32px * var(--ui-scale-factor));
+    border-radius: 8px;
+    font-size: calc(0.85rem * var(--ui-scale-factor)) !important;
+}
+.hand-toggle-text {
+    font-size: inherit !important;
+}
+/* Loop controls do nothing until a piece is playing */
+body:not(.has-piece) .loop-group .loop-btn,
+body:not(.has-piece) .loop-speedup {
+    opacity: 0.45;
+}
+.loop-message {
+    flex-basis: 100%;
+    text-align: center;
+}
+.octave-controls {
+    gap: 6px !important;
+}
+.octave-text {
+    font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
+    white-space: nowrap;
+}
+.octave-text strong {
+    display: inline-block;
+    min-width: 1ch;
+    text-align: center;
+}
+#octave-controls .octave-btn {
+    width: calc(30px * var(--ui-scale-factor));
+    min-width: 0;
+    height: calc(30px * var(--ui-scale-factor));
+    padding: 0 !important;
+}
+#octave-controls .octave-btn i {
+    font-size: calc(1rem * var(--ui-scale-factor)) !important;
+}
+.keys-toggle .form-check-label {
+    font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
+    white-space: nowrap;
+}
+
+/* --- Choose music pop-up --- */
+.library-dialog {
+    width: min(680px, calc(100vw - 24px));
+    /* A fixed height, so it doesn't jump about as the search narrows the list */
+    height: min(620px, calc(100vh - 48px));
+}
+.library-dialog .dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.tab-count {
+    margin-left: 4px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: calc(0.72rem * var(--ui-scale-factor)) !important;
+    color: var(--text-dim);
+}
+.tab-count:empty {
+    display: none;
+}
+.library-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.library-search:focus-within {
+    border-color: var(--accent-3);
+}
+.library-search .bi {
+    color: var(--text-dim);
+}
+.library-search input {
+    flex: 1;
+    min-width: 0;
+    height: calc(42px * var(--ui-scale-factor));
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: calc(0.95rem * var(--ui-scale-factor));
+}
+.library-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    columns: 2 220px;
+    column-gap: 16px;
+}
+.library-list li {
+    break-inside: avoid;
+}
+.library-group {
+    padding: 10px 10px 4px;
+    font-size: calc(0.72rem * var(--ui-scale-factor));
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--highlight-2);
+    break-after: avoid;
+}
+.library-item {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font-size: calc(0.92rem * var(--ui-scale-factor));
+}
+.library-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+.library-item:focus-visible {
+    outline: 2px solid var(--accent-3);
+    outline-offset: -2px;
+}
+.library-item.selected {
+    background: rgba(204, 132, 31, 0.18);
+    border-color: var(--accent-3);
+    font-weight: 600;
+}
+.library-empty {
+    padding: 24px 10px;
+    color: var(--text-dim);
+    column-span: all;
+}
+.library-section {
+    padding: 14px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.dialog-pane > .library-section:first-child {
+    padding-top: 0;
+    border-top: none;
+}
+.library-list + select + .library-section {
+    margin-top: 12px;
+}
+.library-heading {
+    margin: 0 0 4px;
+    font-size: calc(1rem * var(--ui-scale-factor));
+    font-weight: 700;
+}
+.library-text {
+    margin: 0 0 10px;
+    color: var(--text-dim);
+    font-size: calc(0.88rem * var(--ui-scale-factor)) !important;
+}
+.library-save-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+}
+.library-notes {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.library-notes .form-label {
+    margin: 6px 0 0;
+}
+.library-write-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.library-write-actions .library-text {
+    margin: 0;
+}
+.library-file-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.library-dialog .dialog-foot {
+    justify-content: space-between;
+    gap: 12px;
+}
+.library-selected {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--text-dim);
+    font-size: calc(0.88rem * var(--ui-scale-factor)) !important;
+}
+.library-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+}
+.library-load {
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    color: var(--text) !important;
+    border-radius: 10px;
+}
+.library-load:hover:not(:disabled) {
+    border-color: var(--accent-3) !important;
+}
+.library-actions .btn:disabled {
+    opacity: 0.45;
+}
+
+/* --- Light theme: the stage keeps its sunset; everything around it goes light --- */
+html.theme-light .topbar-btn {
+    background: #ffffff !important;
+    border-color: rgba(0, 0, 0, 0.12) !important;
+}
+html.theme-light .practice-group {
+    border-left-color: rgba(0, 0, 0, 0.1);
+}
+html.theme-light .stage-area .piano-frame {
+    background: #2a2f3a;
+}
+html.theme-light .library-search,
+html.theme-light .tab-count {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.18);
+}
+html.theme-light .library-item:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+html.theme-light .library-section {
+    border-top-color: rgba(0, 0, 0, 0.1);
+}
+html.theme-light .library-load {
+    border-color: rgba(0, 0, 0, 0.25) !important;
+}
+html.theme-light body.music-loaded .now-playing-btn {
+    color: #eef2f6 !important;
+}
+
+/* --- Smaller screens --- */
+@media (max-width: 900px) {
+    .transport-bar {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .transport-sliders {
+        grid-column: 1 / -1;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .practice-keyboard {
+        margin-left: 0;
+    }
+}
+@media (max-width: 640px) {
+    .topbar {
+        padding: 10px 12px;
+    }
+    .topbar-btn-text {
+        display: none;
+    }
+    .topbar-btn {
+        padding: 6px 10px !important;
+    }
+    .app-main {
+        padding: 0 8px 16px;
+        gap: 8px;
+    }
+    .stage {
+        height: clamp(220px, 46vh, 420px);
+    }
+    .now-playing {
+        top: 10px;
+        left: 10px;
+        max-width: calc(100% - 20px);
+        gap: 10px;
+        padding: 8px 10px;
+    }
+    .transport-bar {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        padding: 10px 12px;
+        gap: 10px;
+    }
+    .timeline-group {
+        width: 100%;
+    }
+    .practice-bar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 12px;
+    }
+    .practice-group,
+    .practice-group:first-child {
+        justify-content: center;
+        padding: 8px 0 0;
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .practice-group:first-child {
+        padding-top: 0;
+        border-top: none;
+    }
+    html.theme-light .practice-group {
+        border-top-color: rgba(0, 0, 0, 0.08);
+    }
+    .library-save-row {
+        grid-template-columns: 1fr;
+    }
+    .library-dialog .dialog-foot {
+        flex-wrap: wrap;
+    }
+}
+
+/* --- Desktop: fill the window exactly, no page scrolling ---
+   The bars keep their natural height and the stage takes whatever is left.
+   Short or narrow windows fall back to the scrolling layout above. */
+@media (min-width: 901px) and (min-height: 600px) {
+    html {
+        height: 100%;
+    }
+    body {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    body .topbar {
+        flex-shrink: 0;
+        width: 100%;
+        max-width: none;
+        padding: 6px 16px;
+    }
+    body .app-main {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-width: none;
+        padding: 0 16px 14px;
+        gap: 8px;
+    }
+    body .transport-bar,
+    body .practice-bar {
+        flex-shrink: 0;
+    }
+    body .stage-card {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    body .stage-card .editor-bar,
+    body .stage-card .editor-hint {
+        flex-shrink: 0;
+    }
+    body .stage-area {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    body .stage {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 120px;
+    }
+    /* In editor mode the note grid takes the stage's place and fills the same space */
+    body .stage-card .editor-overlay {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 120px;
+    }
+    /* The piano keeps its shape; on very wide screens it stops growing taller
+       and is centred instead, so the stage keeps a useful height */
+    body .stage-area .piano-frame {
+        flex-shrink: 0;
+    }
+    body .stage-area #piano {
+        max-height: 26vh;
+    }
+    /* The copyright footer would need scrolling; the privacy link is in Settings */
+    body > footer,
+    body > br {
+        display: none;
+    }
+}
+
+
+/* ==========================================
+   PHONES, TABLETS AND SHORT SCREENS
+   ========================================== */
+/* The More button only shows in the phone layouts below */
+.controls-toggle {
+    display: none !important;
+}
+
+/* Desktop: the playback bar is as tall as the practice bar */
+body .transport-bar {
+    padding: 4px 20px;
+}
+body .transport-btn.transport-play {
+    width: calc(44px * var(--ui-scale-factor));
+    height: calc(44px * var(--ui-scale-factor));
+}
+
+/* Tablets and phones: fit the screen too, the stage taking whatever is left */
+@media (max-width: 900px) and (min-height: 480px) {
+    html {
+        height: 100%;
+    }
+    body {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    body .topbar {
+        flex-shrink: 0;
+        width: 100%;
+    }
+    body .app-main {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+    body .transport-bar,
+    body .practice-bar {
+        flex-shrink: 0;
+    }
+    body .stage-card {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    body .stage-card .editor-bar,
+    body .stage-card .editor-hint,
+    body .stage-area .piano-frame {
+        flex-shrink: 0;
+    }
+    body .stage-area {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    body .stage {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 120px;
+    }
+    body .stage-card .editor-overlay {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 120px;
+    }
+    /* When open, the practice controls scroll inside themselves on short screens */
+    body .practice-bar {
+        max-height: 45vh;
+        overflow-y: auto;
+    }
+    body > footer,
+    body > br {
+        display: none;
+    }
+}
+
+/* Phones */
+@media (max-width: 640px) {
+    /* The portrait version of the sunset suits a tall, narrow stage */
+    body .stage {
+        background-image:
+            linear-gradient(180deg, rgba(8, 7, 13, 0.35) 0%, rgba(8, 7, 13, 0) 40%, rgba(8, 7, 13, 0.25) 100%),
+            url('background-portrait.jpg');
+        background-position: center bottom;
+    }
+    /* A slimmer top bar */
+    body .topbar {
+        padding: 4px 8px;
+    }
+    body .topbar-logo {
+        width: calc(22px * var(--ui-scale-factor));
+        height: calc(22px * var(--ui-scale-factor));
+    }
+    body .topbar-title {
+        font-size: calc(0.95rem * var(--ui-scale-factor));
+    }
+    body .topbar-btn {
+        min-height: calc(30px * var(--ui-scale-factor));
+        padding: 2px 8px !important;
+    }
+    body .app-main {
+        padding: 0 6px 6px;
+        gap: 6px;
+    }
+
+    /* What's playing: a small pill instead of a card */
+    body .now-playing {
+        top: 8px;
+        left: 8px;
+        max-width: calc(100% - 16px);
+        gap: 8px;
+        padding: 3px 3px 3px 12px;
+        border-radius: 999px;
+    }
+    body .now-playing-label,
+    body .now-playing-sub {
+        display: none;
+    }
+    body .now-playing-title {
+        font-size: calc(0.82rem * var(--ui-scale-factor));
+        font-weight: 600;
+    }
+    body .now-playing-btn {
+        padding: 4px 12px !important;
+        border-radius: 999px;
+        font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+    }
+    /* Once something is loaded, Change is just its icon (the word stays for screen readers) */
+    body.music-loaded .now-playing-btn {
+        width: calc(28px * var(--ui-scale-factor));
+        height: calc(28px * var(--ui-scale-factor));
+        padding: 0 !important;
+        justify-content: center;
+        font-size: 0 !important;
+        gap: 0;
+    }
+    body.music-loaded .now-playing-btn i {
+        font-size: calc(0.9rem * var(--ui-scale-factor));
+    }
+    body.notes-falling .now-playing {
+        opacity: 0.6;
+        transform: none;
+    }
+
+    /* Controls: timeline on top, then the play buttons with More at the side */
+    body .transport-bar {
+        grid-template-columns: 1fr auto 1fr;
+        grid-template-areas:
+            "time time time"
+            ". buttons more"
+            "sliders sliders sliders";
+        justify-items: stretch;
+        gap: 0 8px;
+        padding: 4px 10px 2px;
+    }
+    body .timeline-group {
+        grid-area: time;
+        width: auto;
+    }
+    body .transport-buttons {
+        grid-area: buttons;
+    }
+    body .controls-toggle {
+        grid-area: more;
+        justify-self: end;
+        display: inline-flex !important;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px !important;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        background: transparent !important;
+        color: var(--text) !important;
+        font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+        position: relative;
+    }
+    body .controls-toggle-text {
+        font-size: inherit !important;
+    }
+    body.controls-open .controls-toggle {
+        border-color: var(--accent-3) !important;
+        color: var(--accent-3) !important;
+    }
+    /* A dot on More when something in there is changed from normal */
+    body:not(.controls-open):has(#loop-toggle.active, .practice-bar .hand-toggle:not(.active)) .controls-toggle::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--highlightAlt-2);
+    }
+    html.theme-light body .controls-toggle {
+        border-color: rgba(0, 0, 0, 0.2) !important;
+    }
+    body .transport-sliders {
+        grid-area: sliders;
+        display: none;
+    }
+    body.controls-open .transport-sliders {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 12px;
+        margin-top: 4px;
+        padding: 6px 0 4px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    body .transport-sliders .slider-group {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    body .transport-sliders .range {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: auto;
+    }
+    body .practice-bar {
+        display: none;
+    }
+    body.controls-open .practice-bar {
+        display: flex;
+        padding: 8px 10px;
+    }
+    /* More panel: labels in a column on the left, each row of controls centred
+       in the space beside them */
+    body .practice-group,
+    body .practice-group:first-child {
+        display: grid;
+        grid-template-columns: calc(52px * var(--ui-scale-factor)) minmax(0, 1fr);
+        align-items: center;
+        row-gap: 8px;
+        column-gap: 8px;
+        margin: 0;
+        padding: 8px 0 0;
+    }
+    body .practice-group:first-child {
+        padding-top: 0;
+    }
+    body .practice-group > .practice-label {
+        grid-column: 1;
+    }
+    body .practice-controls {
+        grid-column: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    body .practice-label-phone {
+        display: inline;
+    }
+    body .practice-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    body .practice-keyboard .practice-row {
+        gap: 20px;
+    }
+    body .practice-bar .hand-toggle {
+        flex: 1 1 0;
+        max-width: 150px;
+    }
+    body .loop-group .loop-btn:not(.loop-clear) {
+        flex: 0 1 auto;
+    }
+}
+
+/* Phones held sideways (and other short, wide windows): the stage, piano and one row
+   of controls fill the screen exactly. Hands, Loop and Keys open from More just below
+   that, off the bottom of the screen: scroll down to use them, back up to watch.
+   They can stay open, and the stage keeps its full height. */
+@media (orientation: landscape) and (max-height: 500px) {
+    html {
+        height: 100%;
+    }
+    body {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    body > footer,
+    body > br {
+        display: none;
+    }
+    body .topbar {
+        flex-shrink: 0;
+        width: 100%;
+        max-width: none;
+        padding: 2px 10px;
+    }
+    body .topbar-logo {
+        width: calc(20px * var(--ui-scale-factor));
+        height: calc(20px * var(--ui-scale-factor));
+    }
+    body .topbar-title {
+        font-size: calc(0.9rem * var(--ui-scale-factor));
+    }
+    body .topbar-btn {
+        min-height: calc(28px * var(--ui-scale-factor));
+        padding: 1px 8px !important;
+    }
+    body .topbar-btn-text {
+        display: none;
+    }
+    /* The area under the top bar scrolls (the top bar stays put) */
+    body .app-main {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-width: none;
+        overflow-y: auto;
+        padding: 0 8px 6px;
+        gap: 4px;
+    }
+    /* Stage + piano take the screen less the controls row (its height is fixed below) */
+    body .stage-card {
+        flex: 0 0 auto;
+        height: calc(100% - (40px * var(--ui-scale-factor) + 6px) - 4px);
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    body .stage-card .editor-bar,
+    body .stage-card .editor-hint,
+    body .stage-area .piano-frame {
+        flex-shrink: 0;
+    }
+    body .stage-area {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    body .stage {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 0;
+    }
+    body .stage-card .editor-overlay {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 60px;
+    }
+    /* The piano keeps its shape but can't take more than a quarter of the height */
+    body .stage-area #piano {
+        max-height: 25vh;
+    }
+
+    /* What's playing: the same small pill as on phones held upright */
+    body .now-playing {
+        top: 6px;
+        left: 6px;
+        max-width: calc(100% - 12px);
+        gap: 8px;
+        padding: 3px 3px 3px 12px;
+        border-radius: 999px;
+    }
+    body .now-playing-label,
+    body .now-playing-sub {
+        display: none;
+    }
+    body .now-playing-title {
+        font-size: calc(0.82rem * var(--ui-scale-factor));
+        font-weight: 600;
+    }
+    body .now-playing-btn {
+        padding: 4px 12px !important;
+        border-radius: 999px;
+        font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+    }
+    body.music-loaded .now-playing-btn {
+        width: calc(28px * var(--ui-scale-factor));
+        height: calc(28px * var(--ui-scale-factor));
+        padding: 0 !important;
+        justify-content: center;
+        font-size: 0 !important;
+        gap: 0;
+    }
+    body.music-loaded .now-playing-btn i {
+        font-size: calc(0.9rem * var(--ui-scale-factor));
+    }
+    body.notes-falling .now-playing {
+        opacity: 0.6;
+        transform: none;
+    }
+
+    /* One row: play buttons, timeline, tempo and volume, More */
+    body .transport-bar {
+        flex-shrink: 0;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-areas: "buttons time sliders more";
+        justify-items: stretch;
+        gap: 0 12px;
+        height: calc(40px * var(--ui-scale-factor) + 6px);
+        padding: 2px 10px;
+    }
+    body .transport-buttons {
+        grid-area: buttons;
+        gap: 0;
+    }
+    body .transport-btn {
+        width: calc(34px * var(--ui-scale-factor));
+        height: calc(34px * var(--ui-scale-factor));
+    }
+    body .transport-btn.transport-play {
+        width: calc(40px * var(--ui-scale-factor));
+        height: calc(40px * var(--ui-scale-factor));
+    }
+    body .transport-btn.transport-play i {
+        font-size: calc(1.8rem * var(--ui-scale-factor));
+    }
+    body .timeline-group {
+        grid-area: time;
+        width: auto;
+    }
+    body .transport-sliders,
+    body.controls-open .transport-sliders {
+        grid-area: sliders;
+        grid-column: auto;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        border: none;
+    }
+    body .transport-sliders .slider-group {
+        flex: 0 0 auto;
+        gap: 6px;
+    }
+    body .transport-sliders .range {
+        width: calc(70px * var(--ui-scale-factor));
+    }
+    body .controls-toggle {
+        grid-area: more;
+        justify-self: end;
+        display: inline-flex !important;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px !important;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        background: transparent !important;
+        color: var(--text) !important;
+        font-size: calc(0.8rem * var(--ui-scale-factor)) !important;
+        position: relative;
+    }
+    body .controls-toggle-text {
+        font-size: inherit !important;
+    }
+    body.controls-open .controls-toggle {
+        border-color: var(--accent-3) !important;
+        color: var(--accent-3) !important;
+    }
+    body:not(.controls-open):has(#loop-toggle.active, .practice-bar .hand-toggle:not(.active)) .controls-toggle::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--highlightAlt-2);
+    }
+    html.theme-light body .controls-toggle {
+        border-color: rgba(0, 0, 0, 0.2) !important;
+    }
+
+    /* Hands, Loop and Keys: below the controls when More is open */
+    body .practice-bar {
+        display: none;
+    }
+    /* Two lines: Hands and Keys side by side, then Loop */
+    body.controls-open .practice-bar {
+        display: flex;
+        flex-shrink: 0;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 24px;
+        max-height: none;
+        overflow: visible;
+        padding: 4px 12px;
+    }
+    body .practice-group,
+    body .practice-group:first-child {
+        display: grid;
+        grid-template-columns: calc(52px * var(--ui-scale-factor)) minmax(0, 1fr);
+        align-items: center;
+        column-gap: 10px;
+        margin: 0;
+        padding: 4px 0;
+        border: none;
+    }
+    body .practice-group:first-child {
+        order: 1;
+    }
+    body .practice-keyboard {
+        order: 2;
+    }
+    body .practice-group.loop-group {
+        order: 3;
+        flex: 1 0 100%;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    html.theme-light body .practice-group {
+        border-top-color: rgba(0, 0, 0, 0.08);
+    }
+    body .practice-keyboard {
+        margin-left: 0;
+    }
+    body .practice-controls {
+        grid-column: 2;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    body .practice-row {
+        display: contents;
+    }
+    body .practice-keyboard .practice-controls {
+        gap: 20px;
+    }
+    body .practice-label-phone {
+        display: inline;
+    }
+    body .practice-bar .hand-toggle {
+        flex: 0 0 auto;
+        max-width: none;
+    }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+    /* Narrow landscape screens: give the timeline room */
+    body .transport-sliders .slider-label {
+        display: none;
+    }
+    body .transport-sliders .range {
+        width: calc(54px * var(--ui-scale-factor));
+    }
+    body .transport-bar {
+        gap: 0 8px;
+    }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
+    /* Very narrow: the mute button stays, its slider goes */
+    body #volume {
+        display: none;
+    }
+}
+
+/* --- Pop-ups on short screens (phones held sideways) ---
+   Nearly the whole screen, with the title, tabs and close button sharing one row
+   and a slimmer footer, so the list or settings get most of the height. */
+@media (max-height: 500px) {
+    /* A clear margin of the app shows round the edges, so it reads as a pop-up */
+    .app-dialog {
+        width: min(760px, calc(100vw - 96px));
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+    }
+    .library-dialog {
+        height: calc(100vh - 24px);
+        height: calc(100dvh - 24px);
+    }
+    .app-dialog[open] {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    .app-dialog .dialog-head {
+        display: contents;
+    }
+    .app-dialog .dialog-title {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: center;
+        padding: 4px 6px 4px 14px;
+        font-size: calc(1rem * var(--ui-scale-factor));
+        white-space: nowrap;
+    }
+    .app-dialog .dialog-tabs {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: end;
+        padding: 0 6px;
+        border-bottom: none;
+    }
+    .app-dialog .dialog-tab {
+        padding: 9px 10px 7px;
+        font-size: calc(0.88rem * var(--ui-scale-factor));
+    }
+    .app-dialog .dialog-close {
+        grid-column: 3;
+        grid-row: 1;
+        align-self: center;
+        margin-right: 6px;
+    }
+    .app-dialog .dialog-body {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        min-height: 0;
+        padding: 10px 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    html.theme-light .app-dialog .dialog-body {
+        border-top-color: rgba(0, 0, 0, 0.1);
+    }
+    .app-dialog .dialog-foot {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        padding: 6px 16px;
+    }
+    /* Choose music: a slimmer search box, then two wide columns with roomy rows */
+    .library-search {
+        margin-bottom: 6px;
+    }
+    .library-search input {
+        height: calc(34px * var(--ui-scale-factor));
+    }
+    .library-list {
+        columns: 2;
+        column-gap: 20px;
+    }
+    .library-group {
+        padding-top: 8px;
+    }
+    .library-item {
+        padding: 8px 12px;
+        font-size: calc(1rem * var(--ui-scale-factor));
+    }
 }

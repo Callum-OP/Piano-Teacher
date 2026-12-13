@@ -236,6 +236,8 @@ function populateCustomMusicSelect() {
         });
         select.appendChild(group);
     });
+    // Keep the Choose music pop-up's Saved list in step
+    if (typeof renderSavedList === "function") renderSavedList();
 }
 
 // Render the live search results for the saved music list

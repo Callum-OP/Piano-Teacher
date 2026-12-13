@@ -15,39 +15,30 @@
 </head>
 
 <body>    
-    <!-- Highlight bar for showing future notes to be pressed -->
-    <div id="note-overlay" aria-hidden="true"></div> <!-- Where notes begin falling -->
-    <!-- Hero -->
-    <header class="hero">
-        <div class="container">
-            <div class="hero-content">
-                <h1 class="hero-title">Piano Teacher</h1>
-                <p class="hero-subtitle">Learn, play, and enjoy the music.</p>
-                <div class="hero-button">
-                    <a href="#piano-section" class="btn btn-primary">Start playing</a>
-                </div>
-            </div>
+    <!-- Top bar -->
+    <header class="topbar">
+        <div class="topbar-brand">
+            <img class="topbar-logo" src="./appx/Square150x150Logo.png" alt="" width="26" height="26">
+            <h1 class="topbar-title">Piano Teacher</h1>
         </div>
-        <div class="hero-overlay"></div>
+        <div class="topbar-actions">
+            <button type="button" class="btn topbar-btn" id="settings-btn" onclick="openSettings()" aria-haspopup="dialog">
+                <i class="bi bi-gear"></i><span class="topbar-btn-text">Settings</span>
+            </button>
+            <button type="button" class="btn topbar-btn" id="help-btn" onclick="openHelp()" aria-haspopup="dialog" title="Help and shortcuts (?)">
+                <i class="bi bi-question-circle"></i><span class="topbar-btn-text">Help</span>
+            </button>
+        </div>
     </header>
-
-    <div id="autoplay-section"></div><br><br><br><br>
-
-    <!-- Count down from 5 once autoplay starts -->
-    <div class="countdown" id="countdown" aria-live="polite">Starting in 5...</div>
 
     <!-- Transient toast shown when autoplay is attempted with no music loaded -->
     <div id="no-music-msg" class="no-music-toast" role="alert" aria-live="assertive">
-        No music loaded — pick a preset, upload a MIDI file, or type some notes first.
+        No music loaded — choose a piece, upload a MIDI file, or write some notes first.
     </div>
 
-    <!-- Main content -->
-    <main class="main container py-5">
-        <div id="piano-section"></div>
-        <!-- Piano -->
-        <section class="piano-card card shadow-sm">
-        <div class="card-body position-relative piano-wrapper" style="padding-bottom: 10px;">
-
+    <main class="app-main">
+        <!-- Stage (falling notes over the sunset) and the piano, in one card -->
+        <section class="stage-card" id="piano-section" aria-label="Piano">
             <!-- Music editor: an "Editor Mode" that turns the area above this piano into an editable note grid -->
             <div class="editor-bar d-flex flex-wrap align-items-center gap-2 justify-content-between">
                 <!-- Left: editing tools, grouped so related controls read together -->
@@ -76,20 +67,36 @@
                 <!-- Right: whole-grid actions and the mode toggle -->
                 <span class="d-flex align-items-center flex-wrap gap-2">
                     <span class="editor-tools align-items-center flex-wrap gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadCurrentIntoEditor()" title="Discard any unsaved edits here and reload from the note boxes below (useful if you picked a different preset, imported a MIDI, etc. while editing)">Reload from inputs</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadCurrentIntoEditor()" title="Discard any unsaved edits here and reload from the notes in Choose music (useful if you picked a different preset, imported a MIDI, etc. while editing)">Reload from inputs</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="removeDuplicateNotes()" title="Advanced: remove notes on the selected hand that duplicate a note the other hand plays at the same time">Remove duplicates</button>
                         <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearEditor()" title="Erase the whole piece currently in the editor">Clear all</button>
                     </span>
                     <button class="btn btn-sm btn-outline-primary" id="edit-toggle-btn" onclick="toggleEditMode()">Editor Mode</button>
                 </span>
             </div>
+            <!-- Everything from the top of the stage down to the keys: falling notes are clipped to this box -->
+            <div class="stage-area">
+                <div id="note-overlay" aria-hidden="true"></div>
+                <div class="stage">
+                    <!-- What's loaded, and the way to change it -->
+                    <div class="now-playing">
+                        <div class="now-playing-text">
+                            <div class="now-playing-label">Now playing</div>
+                            <div class="now-playing-title" id="now-title">No music chosen</div>
+                            <div class="now-playing-sub" id="now-sub">Pick a piece to start</div>
+                        </div>
+                        <button type="button" class="btn now-playing-btn" id="choose-music-btn" onclick="openLibrary()" aria-haspopup="dialog">
+                            <i class="bi bi-music-note-list"></i> Choose music
+                        </button>
+                    </div>
+                    <!-- Count down from 5 once autoplay starts -->
+                    <div class="countdown" id="countdown" aria-live="polite">Starting in 5...</div>
+                </div>
             <!-- Editable note grid, sits directly above the real piano keys when editing -->
             <div id="editor-overlay" class="editor-overlay" aria-hidden="true"></div>
             <p class="editor-hint small text-light mb-1" style="display:none;">Pick a tool — Left/Right places a note above a key (or tap a note to move it to that hand); Erase removes a note (tap Erase again to go back). Drag a note to move it, drag its top edge to change its length, scroll to scrub, and press the piano's Play button to hear it.</p>
-
-            <!-- Using an svg to display the piano -->
-            <div class="piano-frame center">
-            <svg id="piano" viewBox="0 0 844 108" role="img" aria-label="Piano keyboard" preserveAspectRatio="xMidYMid meet">
+                <div class="piano-frame">
+            <svg id="piano" viewBox="0 0 844 91" role="img" aria-label="Piano keyboard" preserveAspectRatio="xMidYMid meet">
                 <!-- Standard piano -->
                 <g id="piano-standard">
                     <!-- White keys C2–B5 -->
@@ -285,103 +292,98 @@
                     <rect x="1431" y="0" width="18" height="46" rx="4" class="black-key" data-note="As7"/>
                 </g>
             </svg>
+                </div>
             </div>
-            <!-- Autoplay editor -->
-            <!-- Row 1 -->
-            <div class="d-grid align-items-center" style="grid-template-columns: 1fr auto 1fr; margin-top: 0px; margin-bottom: 0px;">
-                <!-- Left (tempo) -->
-                <div class="tempo-left text-start d-flex align-items-center gap-3">
-                    <label class="form-label text-light mb-0">Tempo</label>
+        </section>
+
+        <!-- Transport: play controls, position in the piece, tempo and volume -->
+        <section class="transport-bar" aria-label="Playback">
+            <div class="transport-buttons">
+                <button class="btn transport-btn" id="rewind" onclick="rewind();" aria-label="Rewind 2 seconds" title="Back 2 seconds"><i class="bi bi-skip-backward-fill"></i></button>
+                <button class="btn transport-btn transport-play" id="pause" onclick="togglePause();" aria-label="Play or pause" title="Play / pause (Space)"><i class="bi bi-play-fill"></i></button>
+                <button class="btn transport-btn position-relative overflow-hidden"
+                    id="stop"
+                    aria-label="Stop (hold to confirm)"
+                    title="Hold to stop"
+                    onmousedown="startHold()"
+                    onmouseup="cancelHold()"
+                    onmouseleave="cancelHold()"
+                    ontouchstart="startHold()"
+                    ontouchend="cancelHold()">
+                    <span class="position-relative z-1">
+                        <i class="bi bi-stop-fill"></i>
+                    </span>
+                    <div class="progress position-absolute top-0 start-0 w-100 h-100 bg-transparent opacity-25 rounded-0">
+                        <div id="stop-progress" class="progress-bar bg-danger w-0" role="progressbar"></div>
+                    </div>
+                </button>
+                <button class="btn transport-btn" id="forward" onclick="fastForward();" aria-label="Forward 2 seconds" title="Forward 2 seconds"><i class="bi bi-skip-forward-fill"></i></button>
+            </div>
+
+            <!-- Phones only: folds tempo, volume and the practice bar away to give the notes more room -->
+            <button type="button" class="btn controls-toggle" id="controls-toggle" onclick="toggleMoreControls()"
+                aria-expanded="false" aria-controls="practice-bar" title="Tempo, volume, hands, loop and octave">
+                <i class="bi bi-sliders"></i><span class="controls-toggle-text">More</span>
+            </button>
+
+            <div class="timeline-group">
+                <span class="timeline-clock" id="currentTime">0:00</span>
+                <div class="timeline-track">
+                    <!-- Highlights the looped part of the piece (set by loop.js) -->
+                    <div id="loop-band" class="loop-band" aria-hidden="true" hidden></div>
+                    <input type="range" id="timeline" min="0" max="100" value="0" step="0.1" aria-label="Position in the piece">
+                </div>
+                <span class="timeline-clock" id="totalTime">0:00</span>
+            </div>
+
+            <div class="transport-sliders">
+                <div class="slider-group">
+                    <label class="slider-label" for="tempo">Tempo</label>
                     <input class="range" id="tempo" type="range" min="0" max="2" step="0.05" value="1">
-                    <span class="text-light tempo-reset" id="tempoVal" onclick="resetTempo()" title="Reset tempo to 1x">1x</span>
+                    <span class="tempo-reset" id="tempoVal" onclick="resetTempo()" title="Reset tempo to 1x">1x</span>
                 </div>
-
-                <!-- Center (play) -->
-                <div class="transport text-center">
-                    <!-- Rewind -->
-                    <button class="btn btn-outline-light mx-2" id="rewind" onclick="rewind();" aria-label="Rewind"><i class="bi bi-skip-backward-fill"></i></button>
-                    <!-- Play / pause toggle -->
-                    <button class="btn btn-outline-light mx-2" id="pause" onclick="togglePause();" aria-label="Play or pause"><i class="bi bi-play-fill"></i></button>
-                    <!-- Stop -->
-                    <button class="btn btn-outline-light mx-2 position-relative overflow-hidden"
-                        id="stop"
-                        aria-label="Stop (hold to confirm)"
-                        onmousedown="startHold()" 
-                        onmouseup="cancelHold()" 
-                        onmouseleave="cancelHold()"
-                        ontouchstart="startHold()" 
-                        ontouchend="cancelHold()">
-                        
-                        <span class="position-relative z-1 text-danger">
-                            <i class="bi bi-stop-fill"></i>
-                        </span>
-
-                        <div class="progress position-absolute top-0 start-0 w-100 h-100 bg-transparent opacity-25 rounded-0">
-                            <div id="stop-progress" class="progress-bar bg-danger w-0" role="progressbar"></div>
-                        </div>
-                    </button>
-                    <!-- Fast forward -->
-                    <button class="btn btn-outline-light mx-2" id="forward" onclick="fastForward();" aria-label="Fast forward"><i class="bi bi-skip-forward-fill"></i></button>
-                </div>
-
-                <!-- Right (volume) -->
-                <div class="volume-control d-flex align-items-center justify-content-end gap-3 transport">
-                    <button class="btn p-0" id="mute" onclick="toggleMute()" aria-label="Mute">
+                <div class="slider-group">
+                    <button class="btn transport-btn transport-btn-sm" id="mute" onclick="toggleMute()" aria-label="Mute">
                         <i class="bi bi-volume-up"></i>
                     </button>
-                    <input class="range" type="range" id="volume" min="0" max="1" step="0.01" value="1">
+                    <input class="range" type="range" id="volume" min="0" max="1" step="0.01" value="1" aria-label="Volume">
                 </div>
             </div>
-            <!-- Row 2 -->
-            <div class="media-controls-wrapper d-grid align-items-center" style="grid-template-columns: 1fr auto 1fr; margin-top: 0px; margin-bottom: 0px;">
-                <!-- Left (octave) -->
-                <div class="tempo-left extend-ocatve d-flex align-items-center  gap-3">
-                    <!-- Octave controls -->
-                    <div id="octave-controls" class="transport d-flex align-items-center gap-2">
-                        <i class="bi bi-music-note-beamed text-light transport"></i>
-                            <button class="btn" id="decreaseOctave" onclick="decreaseOctave()" aria-label="Decrease octave"><i class="bi bi-dash"></i></button>
-                            <span class="small tracking-wider">Octave <strong id="changeOctave" class="text-accent">4</strong></span>
-                            <button class="btn" id="increaseOctave" onclick="increaseOctave()" aria-label="Increase octave"><i class="bi bi-plus"></i></button>
-                        </div>
+        </section>
+
+        <!-- Practice: hands, loop a section, octave and keyboard size -->
+        <section class="practice-bar" id="practice-bar" aria-label="Practice">
+            <div class="practice-group" role="group" aria-labelledby="hands-label">
+                <span class="practice-label" id="hands-label">Hands</span>
+                <!-- practice-controls / practice-row: how the controls line up in the phone layouts;
+                     on wider screens they're ignored (display: contents) -->
+                <div class="practice-controls">
+                <div class="practice-row">
+                <button type="button" class="btn btn-sm hand-toggle hand-toggle-left active" id="toggle-left-hand"
+                    onclick="toggleHand('Left')" aria-pressed="true">
+                    <span class="hand-toggle-text">Left hand on</span>
+                </button>
+                <button type="button" class="btn btn-sm hand-toggle hand-toggle-right active" id="toggle-right-hand"
+                    onclick="toggleHand('Right')" aria-pressed="true">
+                    <span class="hand-toggle-text">Right hand on</span>
+                </button>
                 </div>
-
-                <!-- Center (timeline) -->
-                <div class="transport text-center">
-                    <div class="timeline-container">
-                        <div class="timeline-track">
-                            <!-- Highlights the looped part of the piece (set by loop.js) -->
-                            <div id="loop-band" class="loop-band" aria-hidden="true" hidden></div>
-                            <input type="range" id="timeline" min="0" max="100" value="0" step="0.1" aria-label="Position in the piece">
-                        </div>
-                        <div class="timeline-time text-light">
-                            <span id="currentTime">0:00</span> / <span id="totalTime">0:00</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right (extend) -->
-                <div class="extend-ocatve d-flex align-items-center justify-content-end gap-3">
-
-                    <!-- Extended toggle -->
-                    <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
-                        <input class="form-check-input" type="checkbox" id="toggleExtended">
-                        <label class="form-check-label mb-0" for="toggleExtended">88-Key Extended</label>
-                    </div>
                 </div>
             </div>
 
-            <!-- Row 3: loop a section. Only shown once a piece is loaded (body.has-piece). -->
-            <div class="loop-row" role="group" aria-labelledby="loop-label">
-                <span class="loop-label" id="loop-label"><i class="bi bi-repeat"></i> Loop a section</span>
-                <div class="loop-points">
-                    <button type="button" class="btn btn-sm loop-btn" id="loop-start" onclick="setLoopStartHere()" title="Mark where the part to repeat starts (the current position)">
-                        <span class="loop-letter">A</span><span class="loop-time">Set start</span>
-                    </button>
-                    <i class="bi bi-arrow-right loop-arrow" aria-hidden="true"></i>
-                    <button type="button" class="btn btn-sm loop-btn" id="loop-end" onclick="setLoopEndHere()" title="Mark where the part to repeat ends (the current position), and start looping">
-                        <span class="loop-letter">B</span><span class="loop-time">Set end</span>
-                    </button>
+            <div class="practice-group loop-group" role="group" aria-labelledby="loop-label">
+                <span class="practice-label" id="loop-label">Loop</span>
+                <div class="practice-controls">
+                <div class="practice-row">
+                <button type="button" class="btn btn-sm loop-btn" id="loop-start" onclick="setLoopStartHere()" title="Mark where the part to repeat starts (the current position)">
+                    <span class="loop-letter">A</span><span class="loop-time">Set start</span>
+                </button>
+                <i class="bi bi-arrow-right loop-arrow" aria-hidden="true"></i>
+                <button type="button" class="btn btn-sm loop-btn" id="loop-end" onclick="setLoopEndHere()" title="Mark where the part to repeat ends (the current position), and start looping">
+                    <span class="loop-letter">B</span><span class="loop-time">Set end</span>
+                </button>
                 </div>
+                <div class="practice-row">
                 <button type="button" class="btn btn-sm loop-btn loop-toggle" id="loop-toggle" onclick="toggleLoop()" aria-pressed="false" disabled title="Turn the loop on or off">
                     <span class="loop-toggle-text">Loop off</span>
                 </button>
@@ -393,117 +395,124 @@
                     <label class="form-check-label" for="loop-speedup">Speed up each repeat</label>
                 </div>
                 <span id="loop-repeats" class="loop-repeats" aria-live="polite"></span>
-                <span id="loop-message" class="loop-message" role="status" hidden></span>
+                </div>
+                </div>
             </div>
-        </div>
+
+            <div class="practice-group practice-keyboard" role="group" aria-labelledby="keys-label">
+                <span class="practice-label practice-label-phone" id="keys-label">Keys</span>
+                <div class="practice-controls">
+                <div class="practice-row">
+                <div id="octave-controls" class="octave-controls">
+                    <button class="btn octave-btn" id="decreaseOctave" onclick="decreaseOctave()" aria-label="Octave down"><i class="bi bi-dash"></i></button>
+                    <span class="octave-text">Octave <strong id="changeOctave">4</strong></span>
+                    <button class="btn octave-btn" id="increaseOctave" onclick="increaseOctave()" aria-label="Octave up"><i class="bi bi-plus"></i></button>
+                </div>
+                <div class="form-check form-switch mb-0 keys-toggle">
+                    <input class="form-check-input" type="checkbox" id="toggleExtended">
+                    <label class="form-check-label" for="toggleExtended">88 keys</label>
+                </div>
+                </div>
+                </div>
+            </div>
+            <span id="loop-message" class="loop-message" role="status" hidden></span>
         </section>
+    </main>
 
-        <br> <!-- Gap -->
+    <!-- Choose music pop-up. The hidden selects below are what the load/save/delete code reads. -->
+    <dialog id="library-dialog" class="app-dialog library-dialog" aria-labelledby="library-title">
+        <div class="dialog-head">
+            <h2 id="library-title" class="dialog-title"><i class="bi bi-music-note-list"></i> Choose music</h2>
+            <button type="button" class="btn dialog-close" onclick="closeLibrary()" aria-label="Close" title="Close (Esc)"><i class="bi bi-x-lg"></i></button>
+        </div>
 
-        <!-- Controls (for autoplay) -->
-        <section class="controls-card card shadow-sm mb-4">
-        <div class="card-body">
-            <div class="row g-3 align-items-center">
-                <!-- Settings and help buttons -->
-                <div class="col-12 col-md-4 transport">
-                    <button class="btn" id="settings-btn" onclick="openSettings()" aria-label="Settings" aria-haspopup="dialog">
-                        <i class="bi bi-gear"></i>
-                    </button>
-                    <span>Settings</span>
-                    <button class="btn ms-2" id="help-btn" onclick="openHelp()" aria-label="Help and shortcuts" aria-haspopup="dialog" title="Help and shortcuts (?)">
-                        <i class="bi bi-question-circle"></i>
-                    </button>
-                    <span>Help</span>
-                </div>
-                <!-- Additional info -->
-                <div class="col-12 col-md-8 text-md-end">
-                    <span class="form-check-label">Autoplay hints:</span>
-                    <span class="badge bg-light text-dark">+ Chords</span>
-                    <span class="badge bg-light text-dark">_ Waits</span>
-                </div>
-            </div>
+        <div class="dialog-tabs" role="tablist" aria-label="Where the music comes from">
+            <button type="button" class="dialog-tab active" role="tab" data-tab="presets" id="library-tab-presets" aria-controls="library-pane-presets" aria-selected="true">Presets <span class="tab-count" id="preset-count"></span></button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="saved" id="library-tab-saved" aria-controls="library-pane-saved" aria-selected="false" tabindex="-1">Saved <span class="tab-count" id="saved-count"></span></button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="import" id="library-tab-import" aria-controls="library-pane-import" aria-selected="false" tabindex="-1">Import &amp; export</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="write" id="library-tab-write" aria-controls="library-pane-write" aria-selected="false" tabindex="-1">Write notes</button>
+        </div>
 
-
-            <hr class="my-1"> <!-- Gap -->
-
-            <!-- Form input -->
-            <div class="mb-3">
-                <label for="musicSelect" class="form-label">Choose from preset list of music</label>
-                <input type="search" id="presetSearch" class="form-control mb-2" placeholder="Search by title or composer..." aria-label="Search preset music" autocomplete="off">
-                <div id="presetResults" class="search-results" role="listbox" hidden></div>
-                <select id="musicSelect" class="form-select">
+        <div class="dialog-body">
+            <!-- Presets -->
+            <div class="dialog-pane" role="tabpanel" id="library-pane-presets" aria-labelledby="library-tab-presets">
+                <label class="library-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" id="presetSearch" placeholder="Search by title or composer" aria-label="Search presets" autocomplete="off">
+                </label>
+                <ul class="library-list" id="preset-list" aria-label="Preset music"></ul>
+                <select id="musicSelect" class="d-none" aria-hidden="true" tabindex="-1">
                     <option value="">-- Select music --</option>
                 </select>
             </div>
-            <!-- Disable / enable a hand so the user can focus on one hand at a time -->
-            <div class="hand-focus d-flex align-items-center flex-wrap gap-2 mb-2">
-                <span class="form-label mb-0 me-1">Hands:</span>
-                <button type="button" class="btn btn-sm hand-toggle hand-toggle-left active" id="toggle-left-hand"
-                    onclick="toggleHand('Left')" aria-pressed="true">
-                    <i class="bi bi-arrow-left-circle-fill"></i> <span class="hand-toggle-text">Left hand on</span>
-                </button>
-                <button type="button" class="btn btn-sm hand-toggle hand-toggle-right active" id="toggle-right-hand"
-                    onclick="toggleHand('Right')" aria-pressed="true">
-                    <span class="hand-toggle-text">Right hand on</span> <i class="bi bi-arrow-right-circle-fill"></i>
-                </button>
-            </div>
 
-            <div class="row g-3">
-                <div class="col-12 col-lg-6">
-                    <label for="noteInputLeft" class="form-label">Left hand notes</label>
-                    <input type="text" id="noteInputLeft" class="form-control" placeholder="e.g., C3,E3_F3+G3__">
-                </div>
-                <div class="col-12 col-lg-6">
-                    <label for="noteInputRight" class="form-label">Right hand notes</label>
-                    <input type="text" id="noteInputRight" class="form-control" placeholder="e.g., C4,F4,E4_,G4+G5__">
+            <!-- Saved -->
+            <div class="dialog-pane" role="tabpanel" id="library-pane-saved" aria-labelledby="library-tab-saved" hidden>
+                <label class="library-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" id="savedSearch" placeholder="Search saved music" aria-label="Search saved music" autocomplete="off">
+                </label>
+                <ul class="library-list" id="saved-list" aria-label="Saved music"></ul>
+                <select id="customMusicSelect" class="d-none" aria-hidden="true" tabindex="-1">
+                    <option value="">-- Saved Music --</option>
+                </select>
+                <div class="library-section">
+                    <h3 class="library-heading">Save what's loaded now</h3>
+                    <div class="library-save-row">
+                        <input type="text" id="customMusicTitle" class="form-control" placeholder="Title" aria-label="Title">
+                        <input type="text" id="customMusicComposer" class="form-control" placeholder="Composer (optional)" aria-label="Composer (optional)">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveCustomMusic()">Save</button>
+                    </div>
                 </div>
             </div>
 
-            <hr class="my-2"> <!-- Gap -->
-
-            <!-- Buttons -->
-            <div class="row g-3">
-                <div class="col-12 col-lg-6 mt-3 d-flex gap-2 align-items-center flex-wrap">
-                    <label for="midiFile" class="form-label mb-0">Upload MIDI file</label>
-                    <input class="text-light" type="file" id="midiFile" accept=".mid,.midi">
+            <!-- Import & export -->
+            <div class="dialog-pane" role="tabpanel" id="library-pane-import" aria-labelledby="library-tab-import" hidden>
+                <div class="library-section">
+                    <h3 class="library-heading">Open a MIDI file</h3>
+                    <p class="library-text">Loads its notes, split between the hands (see Music in Settings for how).</p>
+                    <label class="btn btn-outline-primary library-file-btn" for="midiFile"><i class="bi bi-file-earmark-music"></i> Choose a MIDI file…</label>
+                    <input type="file" id="midiFile" accept=".mid,.midi" class="visually-hidden">
                 </div>
-                <div class="col-12 col-lg-6 mt-3 d-flex gap-2 justify-content-end"> <!-- Set to right -->
-                    <button class="btn btn-primary" id="play" onclick="startAutoplay();">Start autoplay</button>
-                    <button class="btn btn-outline-primary" id="clear" onclick="clearAutoPlay();">Clear</button>
+                <div class="library-section">
+                    <h3 class="library-heading">Export as MIDI</h3>
+                    <p class="library-text">Download what's loaded now as a <code>.mid</code> file for other music apps.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportCurrentMusicAsMidi()"><i class="bi bi-download"></i> Export MIDI</button>
+                </div>
+                <div class="library-section">
+                    <h3 class="library-heading">Back up your saved music</h3>
+                    <p class="library-text">Save your whole list to a file, or add one from another device. Importing only adds pieces you don’t already have.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportCustomMusic()">Export list</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('importMusicFile').click()">Import list</button>
+                    <input type="file" id="importMusicFile" accept=".json,application/json" hidden onchange="importCustomMusicFile(this.files[0]); this.value='';">
                 </div>
             </div>
-            <button class="btn btn-sm btn-outline-secondary" onclick="exportCurrentMusicAsMidi()">Export MIDI</button>
-        </div>
-        </section>
 
-        <!-- Custom music list -->
-        <div class="card controls-card mb-3">
-            <div class="card-body">
-                <p class="form-label">Save to custom music list</p>
-                
-                <!-- Save current music -->
-                <div class="d-flex gap-2 mb-3 align-items-center">
-                    <input type="text" id="customMusicTitle" class="form-control" placeholder="Title">
-                    <input type="text" id="customMusicComposer" class="form-control" placeholder="Composer (optional)">
-                    <button class="btn btn-primary" onclick="saveCustomMusic()">Save</button>
+            <!-- Write notes -->
+            <div class="dialog-pane" role="tabpanel" id="library-pane-write" aria-labelledby="library-tab-write" hidden>
+                <p class="library-text">Type notes as letter and octave, such as <code>C4</code> or <code>Fs3</code> (<code>s</code> for sharp). Separate notes with commas, use <code>_</code> to wait a step and <code>+</code> to play notes together.</p>
+                <div class="library-notes">
+                    <label for="noteInputLeft" class="form-label">Left hand</label>
+                    <input type="text" id="noteInputLeft" class="form-control" placeholder="e.g. C3,E3_F3+G3__">
+                    <label for="noteInputRight" class="form-label">Right hand</label>
+                    <input type="text" id="noteInputRight" class="form-control" placeholder="e.g. C4,F4,E4_,G4+G5__">
                 </div>
-
-                <!-- Saved music dropdown -->
-                <input type="search" id="savedSearch" class="form-control mb-2" placeholder="Search saved music..." aria-label="Search saved music" autocomplete="off">
-                <div id="savedResults" class="search-results" role="listbox" hidden></div>
-                <div class="d-flex gap-2 align-items-center">
-                    <select id="customMusicSelect" class="form-control">
-                        <option value="">-- Saved Music --</option>
-                    </select>
-                    <button class="btn btn-outline-primary" onclick="loadSelectedCustomMusic()">Load</button>
-                    <button class="btn btn-outline-danger" onclick="deleteSelectedCustomMusic()">Delete</button>
+                <div class="library-write-actions">
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="clear" onclick="clearAutoPlay();">Clear notes</button>
+                    <span class="library-text library-editor-hint">Prefer placing notes on a grid? Turn on <b>Show Music Editor</b> in Settings.</span>
                 </div>
             </div>
         </div>
 
-    </main>
-
-    <br>
+        <div class="dialog-foot">
+            <span class="library-selected" id="library-selected"></span>
+            <div class="library-actions">
+                <button type="button" class="btn btn-sm btn-outline-danger" id="library-delete" onclick="deleteLibrarySelection()" hidden>Delete</button>
+                <button type="button" class="btn btn-sm library-load" id="library-load" onclick="loadLibrarySelection(false)">Load</button>
+                <button type="button" class="btn btn-primary btn-sm" id="library-play" onclick="loadLibrarySelection(true)">Load and play</button>
+            </div>
+        </div>
+    </dialog>
     <!-- Settings pop-up, in four tabs. Each tab has its own Reset; changes apply straight away and are kept. -->
     <dialog id="settings-dialog" class="app-dialog settings-dialog" aria-labelledby="settings-title">
         <div class="dialog-head">
@@ -515,7 +524,7 @@
             <button type="button" class="dialog-tab active" role="tab" data-tab="music" id="settings-tab-music" aria-controls="settings-pane-music" aria-selected="true">Music</button>
             <button type="button" class="dialog-tab" role="tab" data-tab="display" id="settings-tab-display" aria-controls="settings-pane-display" aria-selected="false" tabindex="-1">Display</button>
             <button type="button" class="dialog-tab" role="tab" data-tab="accessibility" id="settings-tab-accessibility" aria-controls="settings-pane-accessibility" aria-selected="false" tabindex="-1">Accessibility</button>
-            <button type="button" class="dialog-tab" role="tab" data-tab="saved" id="settings-tab-saved" aria-controls="settings-pane-saved" aria-selected="false" tabindex="-1">Saved music</button>
+            <button type="button" class="dialog-tab" role="tab" data-tab="saved" id="settings-tab-saved" aria-controls="settings-pane-saved" aria-selected="false" tabindex="-1">Editor</button>
         </div>
 
         <div class="dialog-body">
@@ -615,24 +624,16 @@
                 </div>
             </div>
 
-            <!-- Editor & saved music -->
+            <!-- Music editor -->
             <div class="dialog-pane" role="tabpanel" id="settings-pane-saved" aria-labelledby="settings-tab-saved" hidden>
                 <div class="settings-pane-head">
-                    <p>Write your own music and keep it safe.</p>
+                    <p>Write and change music on a grid above the piano. Your saved music and backups are under <b>Choose music</b>.</p>
                 </div>
                 <div class="settings-list">
                     <div class="form-check form-switch custom-deck-switch">
                         <input class="form-check-input" type="checkbox" id="show-editor" aria-describedby="hint-show-editor">
                         <label class="form-check-label" for="show-editor">Show Music Editor</label>
                         <small class="settings-hint" id="hint-show-editor">Add an Editor Mode button above the piano for writing and changing notes (beta).</small>
-                    </div>
-                    <!-- Move the whole saved list between devices: export to a JSON file, import to merge -->
-                    <div class="settings-field">
-                        <div class="form-label mb-1">Saved Music List</div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportCustomMusic()">Export list</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('importMusicFile').click()">Import list</button>
-                        <input type="file" id="importMusicFile" accept=".json,application/json" hidden onchange="importCustomMusicFile(this.files[0]); this.value='';">
-                        <small class="settings-hint">Back up your saved music or move it to another device. Importing only adds pieces you don’t already have.</small>
                     </div>
                 </div>
             </div>
@@ -666,11 +667,11 @@
                 <ol class="help-steps">
                     <li>
                         <b>Pick some music.</b>
-                        Choose a preset from the list (type in the search box to find a title or composer), load one of your
-                        saved pieces, or upload a MIDI file.
+                        Press <b>Choose music</b> on the stage. Pick a preset or one of your saved pieces (search by title or
+                        composer), or open a MIDI file from <b>Import &amp; export</b>.
                     </li>
                     <li>
-                        <b>Press Start autoplay.</b>
+                        <b>Press Load and play</b> (or the play button).
                         After a short countdown the notes fall onto the keys that play them:
                         <span class="help-swatch help-swatch-right">orange</span> for the right hand and
                         <span class="help-swatch help-swatch-left">blue</span> for the left.
@@ -687,11 +688,13 @@
                     </li>
                     <li>
                         <b>Save and share.</b>
-                        Give the piece a title to save it to your list. <b>Export MIDI</b> downloads it for other music apps.
+                        In <b>Choose music</b>, the <b>Saved</b> tab keeps your own pieces, and <b>Import &amp; export</b>
+                        downloads them as MIDI or backs up your whole list.
                     </li>
                     <li class="help-optional">
                         <b>Write your own (optional).</b>
-                        Type notes into the hand boxes, or turn on <b>Show Music Editor</b> in Settings to place them on a grid.
+                        Type notes in <b>Choose music</b> under <b>Write notes</b>, or turn on <b>Show Music Editor</b> in
+                        Settings to place them on a grid.
                     </li>
                 </ol>
             </div>
@@ -762,5 +765,6 @@
     <script src="./editor.js"></script>
     <script src="./midi-export.js"></script>
     <script src="./save-music.js"></script>
+    <script src="./library.js"></script>
 </body>
 </html>
