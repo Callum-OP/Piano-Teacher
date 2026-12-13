@@ -13,6 +13,8 @@ const defaultSettings = {
     performanceMode: false,
     useFormalTitles: false,
     reduceMotion: false,
+    lowerPiano: false,
+    classicControls: false,
     theme: "dark"
 };
 
@@ -20,7 +22,7 @@ const defaultSettings = {
 // section reset (turning it off would leave editor mode), only "Reset all settings".
 const SETTING_GROUPS = {
     music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "limitToPianoSize"] },
-    display: { label: "display", keys: ["theme", "showLabels", "enableGlow", "performanceMode"] },
+    display: { label: "display", keys: ["theme", "lowerPiano", "classicControls", "showLabels", "enableGlow", "performanceMode"] },
     accessibility: { label: "accessibility", keys: ["highContrast", "reduceMotion", "uiScale"] }
 };
 
@@ -88,6 +90,9 @@ function applySettings(settings) {
 
     // Handle UI Scale Application
     applyUiScale(settings.uiScale);
+
+    // Layout: Lower Piano and Classic Play Controls
+    applyLayoutSettings(settings);
 
     // Reduce motion (the OS "reduce motion" preference also applies it, in the CSS)
     const toggleRM = document.getElementById("toggle-reduce-motion");
@@ -191,6 +196,41 @@ function toggleSettings() {
     else openSettings();
 }
 
+// Lower Piano puts every control below the notes, so the More panel is simply
+// always open there (and its button hidden). Classic Play Controls only rearranges
+// the playback bar. Either way the falling notes are re-aimed at the moved piano.
+function applyLayoutSettings(settings) {
+    const body = document.body;
+    const lower = !!settings.lowerPiano;
+    const classic = !!settings.classicControls;
+    const wasLower = body.classList.contains("lower-piano");
+    const wasClassic = body.classList.contains("classic-controls");
+
+    const lowerToggle = document.getElementById("toggle-lower-piano");
+    if (lowerToggle) lowerToggle.checked = lower;
+    const classicToggle = document.getElementById("toggle-classic-controls");
+    if (classicToggle) classicToggle.checked = classic;
+
+    document.documentElement.classList.toggle("lower-piano", lower);
+    body.classList.toggle("lower-piano", lower);
+    body.classList.toggle("classic-controls", classic);
+
+    if (lower !== wasLower) {
+        body.classList.toggle("controls-open", lower);
+        const btn = document.getElementById("controls-toggle");
+        if (btn) {
+            btn.setAttribute("aria-expanded", String(lower));
+            const text = btn.querySelector(".controls-toggle-text");
+            if (text) text.textContent = lower ? "Less" : "More";
+        }
+        const main = document.querySelector(".app-main");
+        if (main) main.scrollTop = 0;
+    }
+    if (lower !== wasLower || classic !== wasClassic) {
+        window.dispatchEvent(new Event("resize"));
+    }
+}
+
 function initSettings() {
     if (typeof initDialog === "function") initDialog(getSettingsDialog());
     const settings = loadSettings();
@@ -206,7 +246,9 @@ function initSettings() {
         "toggle-high-contrast": "highContrast",
         "toggle-performance": "performanceMode",
         "toggle-formal-titles": "useFormalTitles",
-        "toggle-reduce-motion": "reduceMotion"
+        "toggle-reduce-motion": "reduceMotion",
+        "toggle-lower-piano": "lowerPiano",
+        "toggle-classic-controls": "classicControls"
     };
 
     Object.entries(toggleMap).forEach(([id, key]) => {

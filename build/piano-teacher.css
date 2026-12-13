@@ -3096,3 +3096,170 @@ body .transport-btn.transport-play {
         width: calc(100vw - 40px);
     }
 }
+
+/* ==========================================
+   CLASSIC PLAY CONTROLS (Settings > Display)
+   As in earlier versions: the play buttons in the middle with tempo to the left
+   and volume to the right, and the timeline under them, the full width.
+   ========================================== */
+body.classic-controls .transport-bar {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas:
+        "tempo buttons volume"
+        "time time time";
+    row-gap: 0;
+    padding: 2px 20px 8px;
+}
+body.classic-controls .transport-buttons {
+    grid-area: buttons;
+}
+body.classic-controls .timeline-group {
+    grid-area: time;
+}
+/* Tempo and volume sit either side of the buttons */
+body.classic-controls .transport-sliders {
+    display: contents;
+}
+body.classic-controls .transport-sliders .slider-group:first-child {
+    grid-area: tempo;
+    justify-self: start;
+}
+body.classic-controls .transport-sliders .slider-group:last-child {
+    grid-area: volume;
+    justify-self: end;
+}
+
+/* Phones held upright: the buttons above the timeline; tempo and volume stay in More */
+@media (max-width: 640px) {
+    body.classic-controls .transport-bar {
+        grid-template-columns: 1fr auto 1fr;
+        grid-template-areas:
+            ". buttons more"
+            "time time time"
+            "sliders sliders sliders";
+        padding: 2px 10px 4px;
+    }
+    body.classic-controls .transport-sliders {
+        display: none;
+    }
+    body.classic-controls.controls-open .transport-sliders {
+        display: flex;
+    }
+    @container app (max-width: 21em) {
+        body.classic-controls .transport-bar {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                "buttons more"
+                "time time"
+                "sliders sliders";
+        }
+    }
+}
+
+/* Phones held sideways: two rows, tempo | buttons | volume | More, then the timeline */
+@media (orientation: landscape) and (max-height: 500px), (orientation: landscape) and (max-height: 600px) and (max-width: 900px) {
+    body.classic-controls .transport-bar {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "tempo buttons volume more"
+            "time time time time";
+        height: calc(60px * var(--ui-scale-factor) + 8px);
+        padding: 2px 10px 4px;
+    }
+    body.classic-controls .stage-card {
+        height: calc(100% - (60px * var(--ui-scale-factor) + 8px) - 4px);
+    }
+    /* There's room for both sliders beside the buttons, More open or not */
+    body.classic-controls .transport-sliders {
+        display: contents;
+    }
+    body.classic-controls .transport-sliders .range,
+    body.classic-controls.controls-open .transport-sliders .range {
+        flex: 0 0 auto;
+        width: calc(70px * var(--ui-scale-factor));
+    }
+    body.classic-controls #volume {
+        display: block;
+    }
+    @container app (max-width: 47em) {
+        body.classic-controls .transport-sliders .range,
+        body.classic-controls.controls-open .transport-sliders .range {
+            width: calc(54px * var(--ui-scale-factor));
+        }
+    }
+    @container app (max-width: 37.5em) {
+        body.classic-controls .transport-sliders .range,
+        body.classic-controls.controls-open .transport-sliders .range {
+            width: calc(44px * var(--ui-scale-factor));
+        }
+    }
+}
+
+/* ==========================================
+   LOWER PIANO (Settings > Display)
+   The notes and piano fill the screen under the top bar, and everything else
+   is below them: scroll down to it (Space still plays and pauses). With the
+   controls below anyway, they're all shown and the More button goes.
+   ========================================== */
+html.lower-piano {
+    height: 100%;
+}
+body.lower-piano {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+body.lower-piano > footer,
+body.lower-piano > br {
+    display: none;
+}
+body.lower-piano .topbar {
+    flex-shrink: 0;
+    width: 100%;
+}
+/* The area under the top bar scrolls; the stage fills exactly its height */
+body.lower-piano .app-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+body.lower-piano .stage-card,
+body.lower-piano.classic-controls .stage-card {
+    flex: 0 0 auto;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+body.lower-piano .stage-card .editor-bar,
+body.lower-piano .stage-card .editor-hint,
+body.lower-piano .stage-area .piano-frame,
+body.lower-piano .transport-bar,
+body.lower-piano .practice-bar {
+    flex-shrink: 0;
+}
+body.lower-piano .stage-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+body.lower-piano .stage {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+}
+body.lower-piano .stage-card .editor-overlay {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 60px;
+}
+body.lower-piano .practice-bar {
+    max-height: none;
+    overflow: visible;
+}
+body.lower-piano .controls-toggle {
+    display: none !important;
+}
