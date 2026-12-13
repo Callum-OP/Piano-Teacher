@@ -4,13 +4,91 @@
 const audioContext = new (window.AudioContext || window.webkitAudioContext)();
 const audioBuffers = {};
 const voices = [];      // currently sounding voices: { noteName, src, gain, startedAt }
-const MAX_VOICES = 32;  // polyphony cap — bounds runaway/orphaned voices without cutting normal playing short
-const VOICE_GAIN = 1.0; // per-voice level (matches the original loudness)
-const masterGain = audioContext.createGain();
-// Default compressor settings act as a gentle safety limiter (same tone as before)
-const compressor = audioContext.createDynamicsCompressor();
-masterGain.connect(compressor);
-compressor.connect(audioContext.destination);
+const MAX_VOICES = 32;  // polyphony cap â€” bounds runaway/orphaned voices without cutting normal playing short
+const masterGain = audioContext.createGain(); // the volume slider
+
+// Two ways out to the speakers. Settings > Music > Original Sound picks between them.
+//  - Natural (default): each note to its own spot left to right, a little room
+//    reverb, and a limiter that only catches peaks, so chords stay fuller than
+//    single notes, as on a real piano.
+//  - Original: the earlier sound, through the browser's default compressor.
+const soundOut = (function buildSoundOutput(ctx) {
+    const bus = ctx.createGain();
+    bus.gain.value = SOUND.trim;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.15;
+    // The browser's compressor always adds its own make-up gain; this takes it back
+    // so even the biggest chords stay just under full scale (no distortion)
+    const afterLimiter = ctx.createGain();
+    afterLimiter.gain.value = 0.85;
+    bus.connect(limiter);
+    limiter.connect(afterLimiter);
+    afterLimiter.connect(ctx.destination);
+
+    const reverb = ctx.createConvolver();
+    reverb.buffer = makeRoomImpulse(ctx, SOUND.reverbSeconds);
+    const wet = ctx.createGain();
+    wet.gain.value = SOUND.reverbWet;
+    reverb.connect(wet);
+    wet.connect(bus);
+
+    const compressor = ctx.createDynamicsCompressor(); // the original sound's
+
+    let original = null;
+    function setOriginal(on) {
+        on = !!on;
+        if (on === original) return;
+        original = on;
+        masterGain.disconnect();
+        if (on) {
+            masterGain.connect(compressor);
+            compressor.connect(ctx.destination);
+        } else {
+            try { compressor.disconnect(); } catch (e) {}
+            masterGain.connect(bus);
+            masterGain.connect(reverb);
+        }
+    }
+    setOriginal(false);
+    return { setOriginal, isOriginal: () => original };
+})(audioContext);
+
+// A small, soft room: stereo noise fading away, darkened so it doesn't hiss
+function makeRoomImpulse(ctx, seconds) {
+    const length = Math.round(ctx.sampleRate * seconds);
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    const preDelay = Math.round(ctx.sampleRate * 0.012);
+    for (let c = 0; c < 2; c++) {
+        const d = impulse.getChannelData(c);
+        let smooth = 0;
+        for (let i = preDelay; i < length; i++) {
+            const t = (i - preDelay) / ctx.sampleRate;
+            smooth += 0.35 * ((Math.random() * 2 - 1) - smooth); // one-pole low-pass
+            d[i] = smooth * Math.exp(-t / (seconds / 6.9)); // -60dB by the end
+        }
+    }
+    return impulse;
+}
+
+// Sustain Pedal (Settings > Music): notes ring on after their key is let go, until
+// the pedal changes (see pedalChanges in utils.js). Natural sound only.
+let sustainPedal = true;
+function setSustainPedal(on) {
+    if (sustainPedal === !!on) return;
+    sustainPedal = !!on;
+    if (scheduledNotes.length) applySustainPedal(scheduledNotes); // takes effect from the next note
+}
+
+// Switch between the natural and original sound (Settings > Music)
+function setOriginalSound(on) {
+    if (soundOut.isOriginal() === !!on) return;
+    stopAllNotes();
+    soundOut.setOriginal(on);
+}
 
 // Set initial volume from slider (the live input listener is wired up later via the `volume` const)
 masterGain.gain.value = Number(document.getElementById("volume").value);
@@ -350,6 +428,7 @@ function cutVoices(list, fade) {
 }
 // Stop every sounding voice (used on stop/clear/piano change/scrub)
 function stopAllNotes() {
+    heldNotes.length = 0;
     cutVoices(voices.slice(), 0.05);
 }
 
@@ -404,7 +483,7 @@ async function playNote(filePath, noteName) {
     // Make sure the sound is loaded (instant if it was preloaded)
     if (!audioBuffers[key]) {
         await preloadNote(noteName);
-        if (!audioBuffers[key]) return; // load failed — skip silently
+        if (!audioBuffers[key]) return null; // load failed â€” skip silently
     }
 
     const now = audioContext.currentTime;
@@ -414,32 +493,93 @@ async function playNote(filePath, noteName) {
     // Polyphony cap: steal the oldest voices if adding this one would exceed the limit
     cutVoices(selectVoicesToEvict(voices, MAX_VOICES));
 
+    const original = soundOut.isOriginal();
     const src = audioContext.createBufferSource();
     const gain = audioContext.createGain();
     src.buffer = audioBuffers[key];
     if (rate !== 1) src.playbackRate.value = rate;
     src.connect(gain);
-    gain.connect(masterGain);
-    gain.gain.setValueAtTime(VOICE_GAIN, now);
+    if (original || !audioContext.createStereoPanner) {
+        gain.connect(masterGain);
+    } else {
+        // Low notes a little to the left, high notes to the right, as heard at the piano
+        const pan = audioContext.createStereoPanner();
+        pan.pan.value = notePan(noteToPitch(transformNote(noteName)));
+        gain.connect(pan);
+        pan.connect(masterGain);
+    }
+    gain.gain.setValueAtTime(1, now);
+    // The recordings were made louder as they fade (for a long tail), so while a key
+    // is held the sound eases down a little, as a real piano's would
+    if (!original) gain.gain.setTargetAtTime(SOUND.heldFloor, now + 0.05, SOUND.heldFade);
     src.start(now);
 
-    const voice = { noteName, src, gain, startedAt: now };
+    const voice = { noteName, src, gain, startedAt: now, original };
     voices.push(voice);
     src.onended = () => removeVoice(voice);
+    return voice;
 }
-// Note-off: gentle exponential release so the note rings out naturally (original feel).
-// The voice stays in the pool until it actually ends (onended) so a same-key retrigger
-// can still cut it cleanly and the polyphony cap can still steal it if things get busy.
-function stopNote(noteName) {
+// Let go of one voice: the damper comes down and the note dies away. The voice stays
+// in the pool until it actually ends (onended) so a same-key retrigger can still cut
+// it cleanly and the polyphony cap can still steal it if things get busy.
+function releaseVoice(v) {
+    if (!v || v.released) return;
+    v.released = true;
     const now = audioContext.currentTime;
-    voices.filter(v => v.noteName === noteName).forEach(v => {
-        try {
-            v.gain.gain.cancelScheduledValues(now);
-            v.gain.gain.setValueAtTime(v.gain.gain.value, now);
-            v.gain.gain.setTargetAtTime(0, now, 0.7); // slow fade
-            v.src.stop(now + 2);                       // ring for up to 2s, then free via onended
-        } catch (e) {}
+    const fade = v.original ? 0.7 : noteRelease(noteToPitch(transformNote(v.noteName)));
+    try {
+        v.gain.gain.cancelScheduledValues(now);
+        v.gain.gain.setValueAtTime(v.gain.gain.value, now);
+        v.gain.gain.setTargetAtTime(0, now, fade);
+        v.src.stop(now + (v.original ? 2 : fade * 7)); // then free via onended
+    } catch (e) {}
+}
+// Note-off for a key (the user letting go of it): releases every voice of that note
+function stopNote(noteName) {
+    voices.filter(v => v.noteName === noteName).forEach(releaseVoice);
+}
+// Play a note and let go of it after ms (real time). The original sound always lets
+// go after 0.4s, as it used to; the natural sound holds the note for its length.
+function playNoteFor(noteName, ms) {
+    const voiceReady = playNote(`./sounds/${String(noteName).toLowerCase()}.ogg`, noteName);
+    const holdMs = soundOut.isOriginal() ? 400 : Math.max(SOUND.minHoldMs, ms);
+    const timer = setTimeout(() => voiceReady.then(releaseVoice), holdMs);
+    return { voiceReady, timer };
+}
+
+// Autoplay's held notes, let go in music time, so tempo, pause and seeking all
+// follow the music: { voiceReady, startAt, releaseAt } (ms of music)
+const heldNotes = [];
+function holdNoteUntil(noteName, startAt, holdMs) {
+    const voiceReady = playNote(`./sounds/${String(noteName).toLowerCase()}.ogg`, noteName);
+    const original = soundOut.isOriginal();
+    if (original) {
+        setTimeout(() => voiceReady.then(releaseVoice), 400);
+        return;
+    }
+    heldNotes.push({ voiceReady, startAt, releaseAt: startAt + Math.max(SOUND.minHoldMs * tempoScale, holdMs) });
+}
+// Work out how long each note rings with the pedal down (ringFor, ms of music), or
+// clear it when the pedal is off
+function applySustainPedal(notes) {
+    if (!sustainPedal) { notes.forEach(n => { n.ringFor = null; }); return; }
+    const changes = pedalChanges(notes.map(n => ({
+        time: n.scheduledStart, hand: n.hand, pitch: noteToPitch(transformNote(n.noteName))
+    })));
+    notes.forEach(n => {
+        n.ringFor = pedalReleaseTime(n.scheduledStart + n.delay, changes) - n.scheduledStart;
     });
+}
+
+// Each frame: let go of notes whose time is up, or all of them (paused, moved back)
+function releaseHeldNotes(all) {
+    for (let i = heldNotes.length - 1; i >= 0; i--) {
+        const h = heldNotes[i];
+        if (all || globalTime >= h.releaseAt || globalTime < h.startAt) {
+            h.voiceReady.then(releaseVoice);
+            heldNotes.splice(i, 1);
+        }
+    }
 }
 
 // Store active highlight timeouts per key
@@ -569,6 +709,7 @@ function tick(ts) {
         }
     }
 
+    releaseHeldNotes(isPaused); // let go of notes whose length is up (all of them once paused)
     updateTimelineDisplay(); // Update the timeline bar
 
     // Lookahead: spawn upcoming notes. Batched to avoid layout thrashing — when a
@@ -611,10 +752,8 @@ function tick(ts) {
         }
         // Play note
         if (!n.audioTriggered && elapsed >= n.duration) {
-            const filePath = `./sounds/${n.noteName.toLowerCase()}.ogg`;
-            playNote(filePath, n.noteName);
+            holdNoteUntil(n.noteName, n.scheduledStart + n.duration, n.ringFor || n.delay);
             highlightKey(n.noteName, n.delay, n.hand);
-            setTimeout(() => stopNote(n.noteName), 400);
             n.audioTriggered = true;
         }
         // Remove note when unneeded
@@ -818,6 +957,7 @@ function togglePause() {
     togglePauseCountdown(); // Pause countdown
 
     if (isPaused) {
+        releaseHeldNotes(true); // lift the hands off the keys
         // Start timer to release wake lock after 2 minutes of being paused
         startPauseWakeLockTimer();
         setButtonToPlay();
@@ -941,6 +1081,7 @@ function autoPlay() {
 
     // Warm the sound cache for this piece during the fall, so notes have no load lag
     preloadNotes(scheduledNotes.map(n => n.noteName));
+    applySustainPedal(scheduledNotes);
 
     // Set up timeline
     totalDuration = calculateTotalDuration();

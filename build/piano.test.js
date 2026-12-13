@@ -339,3 +339,59 @@ test('balanceClusters should move notes to right hand if left hand span exceeds 
     expect(leftCluster.length).toBe(1);
     expect(rightCluster[0].note).toBe('C4');
 });
+
+describe('natural sound', () => {
+    const { SOUND, noteRelease, notePan, noteToPitch } = require('./utils.js');
+
+    test('low notes sit a little left, high notes a little right, never far', () => {
+        expect(notePan(noteToPitch('A0'))).toBeLessThan(0);
+        expect(notePan(noteToPitch('C8'))).toBeGreaterThan(0);
+        expect(Math.abs(notePan(noteToPitch('E4')))).toBeLessThan(0.02);
+        for (let p = 9; p <= 96; p++) expect(Math.abs(notePan(p))).toBeLessThanOrEqual(0.35);
+    });
+
+    test('the damper stops middle notes quickly, bass a little slower, and the top notes ring', () => {
+        expect(noteRelease(noteToPitch('C4'))).toBeCloseTo(0.22);
+        expect(noteRelease(noteToPitch('C2'))).toBeGreaterThan(noteRelease(noteToPitch('C4')));
+        expect(noteRelease(noteToPitch('G6'))).toBeGreaterThan(noteRelease(noteToPitch('C2')));
+        expect(noteRelease(null)).toBeGreaterThan(0);
+    });
+
+    test('settings stay in sensible ranges', () => {
+        expect(SOUND.reverbWet).toBeGreaterThan(0);
+        expect(SOUND.reverbWet).toBeLessThan(0.3);
+        expect(SOUND.heldFloor).toBeGreaterThan(0);
+        expect(SOUND.heldFloor).toBeLessThanOrEqual(1);
+        expect(SOUND.minHoldMs).toBeGreaterThanOrEqual(50);
+    });
+});
+
+describe('sustain pedal', () => {
+    const { pedalChanges, pedalReleaseTime, SOUND, noteToPitch } = require('./utils.js');
+    const L = (time, note) => ({ time, hand: 'Left', pitch: noteToPitch(note) });
+    const R = (time, note) => ({ time, hand: 'Right', pitch: noteToPitch(note) });
+
+    test('changes on each new bass note, but not twice in quick succession', () => {
+        const onsets = [L(0, 'C2'), R(0, 'E4'), R(300, 'G4'), L(1200, 'G2'), L(1400, 'A2'), R(1500, 'C5'), L(2400, 'F2')];
+        expect(pedalChanges(onsets)).toEqual([1200, 2400]); // 1400 is too soon after 1200
+    });
+
+    test('high left-hand notes and the right hand do not change it, until the longest wait', () => {
+        const onsets = [R(0, 'C5'), L(600, 'E4'), R(1200, 'D5'), R(1900, 'E5'), R(2100, 'F5'), R(4100, 'G5')];
+        expect(pedalChanges(onsets)).toEqual([2100, 4100]);
+        expect(SOUND.pedalMaxMs).toBe(2000);
+    });
+
+    test('a note rings on to the next change after its key is let go, within the cap', () => {
+        const changes = [1200, 2400];
+        expect(pedalReleaseTime(300, changes)).toBe(1200);
+        expect(pedalReleaseTime(1200, changes)).toBe(1200); // let go right at a change
+        expect(pedalReleaseTime(1300, changes)).toBe(2400); // held through the change: caught again
+        expect(pedalReleaseTime(3000, changes)).toBe(3000 + SOUND.pedalCapMs); // no change after: the cap
+        expect(pedalReleaseTime(0, [9000])).toBe(SOUND.pedalCapMs);
+    });
+
+    test('no notes, no changes', () => {
+        expect(pedalChanges([])).toEqual([]);
+    });
+});

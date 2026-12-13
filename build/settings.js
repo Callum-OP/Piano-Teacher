@@ -7,6 +7,8 @@ const defaultSettings = {
     limitMidi: false,
     limitToPianoSize: false,
     fitPianoToMusic: false,
+    originalSound: false,
+    sustainPedal: true,
     enableGlow: true,
     uiScale: 1.0,
     highContrast: false,
@@ -21,7 +23,7 @@ const defaultSettings = {
 // Which settings each section's Reset button puts back. Show Music Editor has no
 // section reset (turning it off would leave editor mode), only "Reset all settings".
 const SETTING_GROUPS = {
-    music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "fitPianoToMusic", "limitToPianoSize"] },
+    music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "fitPianoToMusic", "limitToPianoSize", "sustainPedal", "originalSound"] },
     display: { label: "display", keys: ["theme", "lowerPiano", "classicControls", "showLabels", "enableGlow", "performanceMode"] },
     accessibility: { label: "accessibility", keys: ["highContrast", "reduceMotion", "uiScale"] }
 };
@@ -94,6 +96,19 @@ function applySettings(settings) {
             restoreSavedKeyboard();
         }
     }
+
+    // Sustain Pedal: notes ring on until the pedal changes (natural sound only)
+    const pedal = document.getElementById("sustain-pedal");
+    if (pedal) {
+        pedal.checked = !!settings.sustainPedal;
+        pedal.disabled = !!settings.originalSound;
+    }
+    if (typeof setSustainPedal === "function") setSustainPedal(!!settings.sustainPedal);
+
+    // Original Sound: the earlier playback sound instead of the natural one
+    const originalSound = document.getElementById("original-sound");
+    if (originalSound) originalSound.checked = !!settings.originalSound;
+    if (typeof setOriginalSound === "function") setOriginalSound(!!settings.originalSound);
 
     // Handle UI Scale Application
     applyUiScale(settings.uiScale);
@@ -251,6 +266,8 @@ function initSettings() {
         "limit-midi": "limitMidi",
         "limit-piano": "limitToPianoSize",
         "fit-piano": "fitPianoToMusic",
+        "original-sound": "originalSound",
+        "sustain-pedal": "sustainPedal",
         "toggle-glow": "enableGlow",
         "toggle-high-contrast": "highContrast",
         "toggle-performance": "performanceMode",

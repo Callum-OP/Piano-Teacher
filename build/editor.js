@@ -817,9 +817,8 @@ function editorShowKeySizes() {
 
 // --- Sound ---
 function editorSoundNote(noteName, hand) {
-    if (typeof playNote === "function") playNote(`./sounds/${noteName.toLowerCase()}.ogg`, noteName);
+    if (typeof playNoteFor === "function") playNoteFor(noteName, 400);
     if (typeof highlightKey === "function") highlightKey(noteName, 250, hand === "left" ? "Left" : "Right");
-    setTimeout(() => { if (typeof stopNote === "function") stopNote(noteName); }, 400);
 }
 
 // --- Listening inside the editor: the grid scrolls into the keys, like playback ---
@@ -834,6 +833,10 @@ function editorStartPreview() {
     if (t0 >= end - 0.5) { t0 = 0; setPlayheadTime(0); }
     const lens = effectiveLengths(EDITOR.grid);
     const speed = (typeof tempoScale === "number" && tempoScale > 0) ? tempoScale : 1;
+    // With the sustain pedal down, notes ring on to the next pedal change, as in playback
+    const pedal = typeof sustainPedal !== "undefined" && sustainPedal && typeof pedalChanges === "function"
+        ? pedalChanges(EDITOR.grid.notes.map(n => ({ time: n.time * UNIT_MS, hand: n.hand === "left" ? "Left" : "Right", pitch: noteToPitch(n.note) })))
+        : null;
     const p = { t0, from: t0 - 0.001, start: performance.now(), end, timers: [], raf: 0 };
     EDITOR.preview = p;
     const host = editorHost();
@@ -847,9 +850,9 @@ function editorStartPreview() {
         notesStartingIn(EDITOR.grid, p.from, Math.min(t, p.end)).forEach(n => {
             if (!handOn(n.hand)) return;
             const ms = (lens.get(n) || 1) * UNIT_MS / speed;
-            if (typeof playNote === "function") playNote(`./sounds/${n.note.toLowerCase()}.ogg`, n.note);
+            const ringMs = pedal ? (pedalReleaseTime((n.time + (lens.get(n) || 1)) * UNIT_MS, pedal) - n.time * UNIT_MS) / speed : ms;
+            if (typeof playNoteFor === "function") p.timers.push(playNoteFor(n.note, ringMs).timer);
             if (typeof highlightKey === "function") highlightKey(n.note, ms, n.hand === "left" ? "Left" : "Right");
-            p.timers.push(setTimeout(() => { if (typeof stopNote === "function") stopNote(n.note); }, ms));
         });
         p.from = t;
         setPlayheadTime(Math.min(t, p.end));

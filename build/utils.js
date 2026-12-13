@@ -160,6 +160,69 @@ function musicPitchRange(...inputs) {
     return low <= high ? { low, high } : null;
 }
 
+// --- Sound ---
+// The natural sound's settings (script.js). Times in seconds unless named Ms.
+const SOUND = {
+    trim: 1.3,          // level into the limiter, set so a single note is as loud as before
+    reverbWet: 0.12,    // how much room
+    reverbSeconds: 1.8, // how long the room rings
+    heldFloor: 0.5,     // a held note eases down towards half its level...
+    heldFade: 2.5,      // ...this slowly (the recordings' tails were made louder)
+    minHoldMs: 120,     // the shortest a note rings before the damper comes down
+    // Sustain Pedal (Settings > Music): see pedalChanges
+    pedalBassBelow: 48, // a left-hand note below C4 is a new bass note...
+    pedalMinMs: 500,    // ...and the pedal changes on it, if held this long already
+    pedalMaxMs: 2000,   // with no new bass note, it changes after this anyway
+    pedalCapMs: 4000    // and no note rings on more than this past its own length
+};
+// When the sustain pedal is lifted and pressed again. The music has no pedal marks,
+// so this does what pianists usually do: change it on each new bass note (so the
+// harmony changes cleanly), and every couple of seconds at most (so melodies and
+// runs don't blur). onsets: [{ time (ms), hand: "Left"/"Right", pitch }].
+// Returns the change times in order.
+function pedalChanges(onsets) {
+    const byTime = new Map();
+    for (const o of onsets) {
+        const bass = o.hand === "Left" && o.pitch != null && o.pitch < SOUND.pedalBassBelow;
+        byTime.set(o.time, byTime.get(o.time) || bass);
+    }
+    const times = [...byTime.keys()].sort((a, b) => a - b);
+    const changes = [];
+    let last = times.length ? times[0] : 0;
+    for (const t of times) {
+        const since = t - last;
+        if ((byTime.get(t) && since >= SOUND.pedalMinMs) || since >= SOUND.pedalMaxMs) {
+            changes.push(t);
+            last = t;
+        }
+    }
+    return changes;
+}
+// With the pedal down, a note let go of at fingerUp keeps ringing until the next
+// pedal change (or the cap). A change while the key is still held doesn't stop it,
+// as the pedal catches it again.
+function pedalReleaseTime(fingerUp, changes) {
+    const cap = fingerUp + SOUND.pedalCapMs;
+    for (const c of changes) {
+        if (c >= fingerUp) return Math.min(c, cap);
+    }
+    return cap;
+}
+// How quickly a note dies away once let go of. Bass strings ring on a little under
+// the damper; the top notes of a piano have no dampers, so they ring out.
+function noteRelease(pitch) {
+    if (pitch == null) return 0.25;
+    if (pitch >= 78) return 0.6;  // F#6 and up: no dampers
+    if (pitch < 36) return 0.35;  // below C3: heavy strings
+    return 0.22;
+}
+// Where a note sits left to right (-1 left, 1 right): low notes a little left,
+// high notes a little right, as heard sitting at the piano. Kept gentle.
+function notePan(pitch) {
+    if (pitch == null) return 0;
+    return Math.max(-1, Math.min(1, (pitch - 52) / 44)) * 0.35;
+}
+
 // --- Audio voice management ---
 // Pick the oldest voices to evict so that, after adding one new voice, the total
 // stays within maxVoices. Bounds polyphony so dense passages don't overload/crackle.
@@ -225,5 +288,5 @@ function midiToNoteName(midi) {
 
 // Export code for tests
 if (typeof module !== 'undefined') {
-    module.exports = { normalise, parseEntry, formatEntry, translateNote, transformNote, formatTime, durationToUnderscores, midiToNoteName, isValidMusicInput, snapTempo, isInteractiveElement, isPointerDrag, musicMatchesQuery, filterMusic, noteToPitch, pitchToNoteName, limitNotesToRange, musicPitchRange, selectVoicesToEvict };
+    module.exports = { normalise, parseEntry, formatEntry, translateNote, transformNote, formatTime, durationToUnderscores, midiToNoteName, isValidMusicInput, snapTempo, isInteractiveElement, isPointerDrag, musicMatchesQuery, filterMusic, noteToPitch, pitchToNoteName, limitNotesToRange, musicPitchRange, selectVoicesToEvict, SOUND, noteRelease, notePan, pedalChanges, pedalReleaseTime };
 }
