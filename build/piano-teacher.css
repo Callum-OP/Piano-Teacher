@@ -2233,6 +2233,20 @@ body {
        only reaches into the page's own 24px margin, so both sides keep the same width. */
     padding: var(--safe-top) 0 var(--safe-bottom);
 }
+/* Side Margins setting: the same blank space at both sides, wide enough to clear a
+   camera or on-screen buttons on either side (whichever is bigger), and at least 32px */
+body.side-margins {
+    --side-margin: max(32px,
+        env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px),
+        var(--safe-area-inset-left, 0px), var(--safe-area-inset-right, 0px));
+    padding-left: var(--side-margin);
+    padding-right: var(--side-margin);
+}
+/* Top Margin setting: blank space above the top bar, at least 32px or the status bar's
+   or camera's height if that is bigger */
+body.top-margin {
+    padding-top: max(32px, var(--safe-top));
+}
 .app-main {
     /* A size container whose em follows the text-size setting, so the container
        queries further down react to bigger text as well as to narrower screens */

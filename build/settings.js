@@ -17,6 +17,8 @@ const defaultSettings = {
     reduceMotion: false,
     lowerPiano: true,
     classicControls: true,
+    sideMargins: false,
+    topMargin: false,
     theme: "dark"
 };
 
@@ -24,7 +26,7 @@ const defaultSettings = {
 // section reset (turning it off would leave editor mode), only "Reset all settings".
 const SETTING_GROUPS = {
     music: { label: "music and playback", keys: ["useFormalTitles", "autoSort", "limitMidi", "fitPianoToMusic", "limitToPianoSize", "sustainPedal", "originalSound"] },
-    display: { label: "display", keys: ["theme", "lowerPiano", "classicControls", "showLabels", "enableGlow", "performanceMode"] },
+    display: { label: "display", keys: ["theme", "lowerPiano", "classicControls", "showLabels", "enableGlow", "performanceMode", "sideMargins", "topMargin"] },
     accessibility: { label: "accessibility", keys: ["highContrast", "reduceMotion", "uiScale"] }
 };
 
@@ -134,6 +136,16 @@ function applySettings(settings) {
     document.body.classList.toggle("high-contrast", settings.highContrast);
     // Also on <html>, so light high contrast can repaint the page background there
     document.documentElement.classList.toggle("high-contrast", !!settings.highContrast);
+
+    // Side margins: blank space at both sides, for phones whose camera or buttons cover the edges
+    const toggleSide = document.getElementById("toggle-side-margins");
+    if (toggleSide) toggleSide.checked = !!settings.sideMargins;
+    document.body.classList.toggle("side-margins", !!settings.sideMargins);
+
+    // Top margin: blank space above the top bar, for phones whose status bar or camera covers it
+    const toggleTop = document.getElementById("toggle-top-margin");
+    if (toggleTop) toggleTop.checked = !!settings.topMargin;
+    document.body.classList.toggle("top-margin", !!settings.topMargin);
 
     // Toggle performance mode
     const togglePerf = document.getElementById("toggle-performance");
@@ -274,7 +286,9 @@ function initSettings() {
         "toggle-formal-titles": "useFormalTitles",
         "toggle-reduce-motion": "reduceMotion",
         "toggle-lower-piano": "lowerPiano",
-        "toggle-classic-controls": "classicControls"
+        "toggle-classic-controls": "classicControls",
+        "toggle-side-margins": "sideMargins",
+        "toggle-top-margin": "topMargin"
     };
 
     Object.entries(toggleMap).forEach(([id, key]) => {

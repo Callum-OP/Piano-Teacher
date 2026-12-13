@@ -145,3 +145,33 @@ test('every key in a section has a default', () => {
         group.keys.forEach((key) => expect(defaultSettings).toHaveProperty(key));
     });
 });
+
+//------------------------
+// Side margins
+
+test('Side Margins is off by default and toggles the body class and its switch', () => {
+    document.body.insertAdjacentHTML('beforeend', '<input type="checkbox" id="toggle-side-margins">');
+    applySettings({ ...defaultSettings });
+    expect(document.body.classList.contains('side-margins')).toBe(false);
+
+    applySettings({ ...defaultSettings, sideMargins: true });
+    expect(document.body.classList.contains('side-margins')).toBe(true);
+    expect(document.getElementById('toggle-side-margins').checked).toBe(true);
+});
+
+test('Top Margin is off by default and toggles the body class and its switch', () => {
+    document.body.insertAdjacentHTML('beforeend', '<input type="checkbox" id="toggle-top-margin">');
+    applySettings({ ...defaultSettings });
+    expect(document.body.classList.contains('top-margin')).toBe(false);
+
+    applySettings({ ...defaultSettings, topMargin: true });
+    expect(document.body.classList.contains('top-margin')).toBe(true);
+    expect(document.getElementById('toggle-top-margin').checked).toBe(true);
+});
+
+test('the display Reset turns Side Margins and Top Margin back off', () => {
+    saveSettings({ ...defaultSettings, sideMargins: true, topMargin: true });
+    resetSettingsGroup('display');
+    expect(loadSettings().sideMargins).toBe(false);
+    expect(loadSettings().topMargin).toBe(false);
+});
