@@ -2888,22 +2888,46 @@ body .transport-btn.transport-play {
         padding: 4px 0;
         border: none;
     }
+    /* Hands on the left and Keys at the right end of the top line, then Loop.
+       A loop tip shows on its own line above (narrower phones) or in the gap
+       between Hands and Keys (wider ones, below) */
+    body .practice-bar .loop-message {
+        order: 0;
+        flex: 1 0 100%;
+        padding-top: 2px;
+        font-size: calc(0.78rem * var(--ui-scale-factor)) !important;
+        line-height: 1.25;
+    }
     body .practice-group:first-child {
         order: 1;
     }
     body .practice-keyboard {
-        order: 2;
+        order: 3;
     }
     body .practice-group.loop-group {
-        order: 3;
+        order: 4;
         flex: 1 0 100%;
         border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    /* Too narrow for Hands and Keys side by side: Keys goes under Hands, lined up with it */
+    @container app (max-width: 40em) {
+        body .practice-keyboard {
+            margin-left: 0 !important;
+        }
+    }
+    @container app (min-width: 50em) {
+        body .practice-bar .loop-message {
+            order: 2;
+            flex: 1 1 0;
+            min-width: 0;
+            padding-top: 0;
+        }
     }
     html.theme-light body .practice-group {
         border-top-color: rgba(0, 0, 0, 0.08);
     }
     body .practice-keyboard {
-        margin-left: 0;
+        margin-left: auto;
     }
     body .practice-controls {
         grid-column: 2;
