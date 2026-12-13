@@ -728,6 +728,19 @@ function removeDuplicateNotes() {
     updateEditorToolbar();
     editorStatus(`Removed ${removed} doubled note${removed === 1 ? "" : "s"}.`);
 }
+// Sort into hands (separate-hands.js): the whole piece, or from the keys line on
+// (so parts already put right by hand stay as they are). Undoable.
+function editorSortHands(fromHere) {
+    if (!EDITOR.grid.notes.length) { editorStatus("Add some notes first."); return; }
+    const from = fromHere ? Math.round(playheadTime()) : 0;
+    recordHistory(EDITOR.history, EDITOR.grid);
+    const moved = sortGridIntoHands(EDITOR.grid, from);
+    if (!moved) { EDITOR.history.past.pop(); editorStatus("Every note is already in the hand it would go to."); return; }
+    EDITOR.selected = null;
+    renderEditor(true);
+    updateEditorToolbar();
+    editorStatus(`Moved ${moved} note${moved === 1 ? "" : "s"} to the other hand. Undo puts them back.`);
+}
 // Speed up / slow down the whole piece (whole-piece rescale; undoable)
 function changeSpeed(delta) {
     const oldPercent = EDITOR.speedPercent || 100;

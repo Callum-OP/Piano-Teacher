@@ -46,7 +46,7 @@ Press **Edit notes** (under the Hands, Loop and Keys controls; inside **More** o
 - **Drag** a note to move it, or drag its **top edge** to make it longer or shorter (notes can overlap freely, in either hand; nothing else moves). With a mouse, dragging up on empty space draws a long note.
 - **Erase** deletes notes you tap. **Undo** / **Redo** cover every change.
 - **Play** (or Space) listens from the line by the keys without leaving the editor; back, forward, stop and the timeline move through the piece.
-- The **⋯** menu has Save to My music, speeding up or slowing down the whole piece, adding or removing a step at the keys line, removing doubled notes, discarding changes and clearing.
+- The **⋯** menu has Save to My music, speeding up or slowing down the whole piece, adding or removing a step at the keys line, **Sort into hands** (decide again which hand plays each note, for the whole piece or from the keys line on; undoable), removing doubled notes, discarding changes and clearing.
 - A warning shows if any notes are off the keys shown, and takes you to the keyboard size.
 - **Text** shows the same notes as text, one box per hand, at the bottom. Type or change notes there and the grid follows; change the grid and the text follows. Anything it can't read is pointed out. It's on by default on taller screens and remembered.
 - On a computer: <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>, arrow keys to nudge the selected note, <kbd>Delete</kbd>, <kbd>L</kbd>/<kbd>R</kbd>/<kbd>E</kbd> for the tools, <kbd>+</kbd>/<kbd>−</kbd> for length, <kbd>Ctrl</kbd>+scroll to zoom, and right-click a note to swap its hand.

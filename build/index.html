@@ -95,6 +95,11 @@
                                 <button type="button" role="menuitem" onclick="editorMenuAction(editorInsertSpace)" title="Push everything after the line by the keys one step later"><i class="bi bi-arrows-expand"></i><span>Add a step</span></button>
                                 <button type="button" role="menuitem" onclick="editorMenuAction(editorRemoveSpace)" title="Pull everything after the line by the keys one step earlier"><i class="bi bi-arrows-collapse"></i><span>Remove a step</span></button>
                             </div>
+                            <div class="editor-menu-pair">
+                                <span class="editor-menu-pair-label">Sort into hands</span>
+                                <button type="button" role="menuitem" onclick="editorMenuAction(() => editorSortHands(false))" title="Decide again which hand plays each note, for the whole piece"><i class="bi bi-distribute-horizontal"></i><span>Whole piece</span></button>
+                                <button type="button" role="menuitem" onclick="editorMenuAction(() => editorSortHands(true))" title="Decide again which hand plays each note, from the line by the keys onward"><i class="bi bi-skip-end"></i><span>From here on</span></button>
+                            </div>
                             <button type="button" role="menuitem" id="editor-menu-doubled" onclick="editorMenuAction(removeDuplicateNotes)" title="Delete notes in this hand that the other hand also plays at the same moment"><i class="bi bi-intersect"></i><span>Remove notes doubled in the right hand</span></button>
                             <div class="editor-menu-sep" role="separator"></div>
                             <button type="button" role="menuitem" onclick="editorMenuAction(editorDiscardChanges)"><i class="bi bi-arrow-return-left"></i><span>Discard changes</span></button>
@@ -654,6 +659,7 @@
     <script src="./script.js"></script>
     <script src="./loop.js"></script>
     <script src="./sort-notes.js"></script>
+    <script src="./separate-hands.js"></script>
     <script src="./editor.js"></script>
     <script src="./midi-export.js"></script>
     <script src="./save-music.js"></script>

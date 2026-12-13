@@ -174,9 +174,9 @@ if (midiFileInput) midiFileInput.addEventListener("change", async (e) => {
     document.getElementById("noteInputLeft").value  = leftStr;
 
     if (toggleSort && toggleSort.checked) {
-        // Call resortNotes() to split them properly
-        if (typeof resortNotes === 'function') {
-            resortNotes();
+        // Decide which hand plays each note (separate-hands.js)
+        if (typeof sortInputsIntoHands === 'function') {
+            sortInputsIntoHands();
         }
     }
 
