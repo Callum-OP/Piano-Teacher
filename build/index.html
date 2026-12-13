@@ -97,200 +97,8 @@
             <p class="editor-hint small text-light mb-1" style="display:none;">Pick a tool — Left/Right places a note above a key (or tap a note to move it to that hand); Erase removes a note (tap Erase again to go back). Drag a note to move it, drag its top edge to change its length, scroll to scrub, and press the piano's Play button to hear it.</p>
                 <div class="piano-frame">
             <svg id="piano" viewBox="0 0 844 91" role="img" aria-label="Piano keyboard" preserveAspectRatio="xMidYMid meet">
-                <!-- Standard piano -->
-                <g id="piano-standard">
-                    <!-- White keys C2–B5 -->
-                    <rect x="0" y="0" width="30" height="90" class="white-key" data-note="C2"/>
-                    <rect x="30" y="0" width="30" height="90" class="white-key" data-note="D2"/>
-                    <rect x="60" y="0" width="30" height="90" class="white-key" data-note="E2"/>
-                    <rect x="90" y="0" width="30" height="90" class="white-key" data-note="F2"/>
-                    <rect x="120" y="0" width="30" height="90" class="white-key" data-note="G2"/>
-                    <rect x="150" y="0" width="30" height="90" class="white-key" data-note="A2"/>
-                    <rect x="180" y="0" width="30" height="90" class="white-key" data-note="B2"/>
-
-                    <rect x="210" y="0" width="30" height="90" class="white-key" data-note="C3"/>
-                    <rect x="240" y="0" width="30" height="90" class="white-key" data-note="D3"/>
-                    <rect x="270" y="0" width="30" height="90" class="white-key" data-note="E3"/>
-                    <rect x="300" y="0" width="30" height="90" class="white-key" data-note="F3"/>
-                    <rect x="330" y="0" width="30" height="90" class="white-key" data-note="G3"/>
-                    <rect x="360" y="0" width="30" height="90" class="white-key" data-note="A3"/>
-                    <rect x="390" y="0" width="30" height="90" class="white-key" data-note="B3"/>
-
-                    <rect x="420" y="0" width="30" height="90" class="white-key" data-note="C4"/>
-                    <rect x="450" y="0" width="30" height="90" class="white-key" data-note="D4"/>
-                    <rect x="480" y="0" width="30" height="90" class="white-key" data-note="E4"/>
-                    <rect x="510" y="0" width="30" height="90" class="white-key" data-note="F4"/>
-                    <rect x="540" y="0" width="30" height="90" class="white-key" data-note="G4"/>
-                    <rect x="570" y="0" width="30" height="90" class="white-key" data-note="A4"/>
-                    <rect x="600" y="0" width="30" height="90" class="white-key" data-note="B4"/>
-
-                    <rect x="630" y="0" width="30" height="90" class="white-key" data-note="C5"/>
-                    <rect x="660" y="0" width="30" height="90" class="white-key" data-note="D5"/>
-                    <rect x="690" y="0" width="30" height="90" class="white-key" data-note="E5"/>
-                    <rect x="720" y="0" width="30" height="90" class="white-key" data-note="F5"/>
-                    <rect x="750" y="0" width="30" height="90" class="white-key" data-note="G5"/>
-                    <rect x="780" y="0" width="30" height="90" class="white-key" data-note="A5"/>
-                    <rect x="810" y="0" width="30" height="90" class="white-key" data-note="B5"/>
-
-                    <!-- C labels -->
-                    <text x="15"   y="60" text-anchor="middle" class="label c">C2</text>
-                    <text x="225"  y="60" text-anchor="middle" class="label c">C3</text>
-                    <text x="435"  y="60" text-anchor="middle" class="label c">C4</text>
-                    <text x="645"  y="60" text-anchor="middle" class="label c">C5</text>
-
-                    <!-- Beginner labels -->
-                    <text x="255" y="60" text-anchor="middle" class="label">D</text>
-                    <text x="285" y="60" text-anchor="middle" class="label">E</text>
-                    <text x="315" y="60" text-anchor="middle" class="label">F</text>
-                    <text x="345" y="60" text-anchor="middle" class="label">G</text>
-                    <text x="375" y="60" text-anchor="middle" class="label">A</text>
-                    <text x="405" y="60" text-anchor="middle" class="label">B</text>
-
-                    <!-- Black keys C2–B5 -->
-                    <rect x="21"   y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs2"/>
-                    <rect x="51"   y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds2"/>
-                    <rect x="111"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs2"/>
-                    <rect x="141"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs2"/>
-                    <rect x="171"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As2"/>
-
-                    <rect x="231"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs3"/>
-                    <rect x="261"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds3"/>
-                    <rect x="321"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs3"/>
-                    <rect x="351"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs3"/>
-                    <rect x="381"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As3"/>
-
-                    <rect x="441"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs4"/>
-                    <rect x="471"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds4"/>
-                    <rect x="531"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs4"/>
-                    <rect x="561"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs4"/>
-                    <rect x="591"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As4"/>
-
-                    <rect x="651"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs5"/>
-                    <rect x="681"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds5"/>
-                    <rect x="741"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs5"/>
-                    <rect x="771"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs5"/>
-                    <rect x="801"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As5"/>
-                </g>
-
-                <!-- Extended piano -->
-                <g id="piano-extended" transform="scale(0.575)"> <!-- Change scale to be smaller -->
-                     <!-- White keys C1–B7 -->
-                    <rect x="0" y="0" width="30" height="90" class="white-key" data-note="C1"/>
-                    <rect x="30" y="0" width="30" height="90" class="white-key" data-note="D1"/>
-                    <rect x="60" y="0" width="30" height="90" class="white-key" data-note="E1"/>
-                    <rect x="90" y="0" width="30" height="90" class="white-key" data-note="F1"/>
-                    <rect x="120" y="0" width="30" height="90" class="white-key" data-note="G1"/>
-                    <rect x="150" y="0" width="30" height="90" class="white-key" data-note="A1"/>
-                    <rect x="180" y="0" width="30" height="90" class="white-key" data-note="B1"/>
-
-                    <rect x="210" y="0" width="30" height="90" class="white-key" data-note="C2"/>
-                    <rect x="240" y="0" width="30" height="90" class="white-key" data-note="D2"/>
-                    <rect x="270" y="0" width="30" height="90" class="white-key" data-note="E2"/>
-                    <rect x="300" y="0" width="30" height="90" class="white-key" data-note="F2"/>
-                    <rect x="330" y="0" width="30" height="90" class="white-key" data-note="G2"/>
-                    <rect x="360" y="0" width="30" height="90" class="white-key" data-note="A2"/>
-                    <rect x="390" y="0" width="30" height="90" class="white-key" data-note="B2"/>
-
-                    <rect x="420" y="0" width="30" height="90" class="white-key" data-note="C3"/>
-                    <rect x="450" y="0" width="30" height="90" class="white-key" data-note="D3"/>
-                    <rect x="480" y="0" width="30" height="90" class="white-key" data-note="E3"/>
-                    <rect x="510" y="0" width="30" height="90" class="white-key" data-note="F3"/>
-                    <rect x="540" y="0" width="30" height="90" class="white-key" data-note="G3"/>
-                    <rect x="570" y="0" width="30" height="90" class="white-key" data-note="A3"/>
-                    <rect x="600" y="0" width="30" height="90" class="white-key" data-note="B3"/>
-
-                    <rect x="630" y="0" width="30" height="90" class="white-key" data-note="C4"/>
-                    <rect x="660" y="0" width="30" height="90" class="white-key" data-note="D4"/>
-                    <rect x="690" y="0" width="30" height="90" class="white-key" data-note="E4"/>
-                    <rect x="720" y="0" width="30" height="90" class="white-key" data-note="F4"/>
-                    <rect x="750" y="0" width="30" height="90" class="white-key" data-note="G4"/>
-                    <rect x="780" y="0" width="30" height="90" class="white-key" data-note="A4"/>
-                    <rect x="810" y="0" width="30" height="90" class="white-key" data-note="B4"/>
-
-                    <rect x="840" y="0" width="30" height="90" class="white-key" data-note="C5"/>
-                    <rect x="870" y="0" width="30" height="90" class="white-key" data-note="D5"/>
-                    <rect x="900" y="0" width="30" height="90" class="white-key" data-note="E5"/>
-                    <rect x="930" y="0" width="30" height="90" class="white-key" data-note="F5"/>
-                    <rect x="960" y="0" width="30" height="90" class="white-key" data-note="G5"/>
-                    <rect x="990" y="0" width="30" height="90" class="white-key" data-note="A5"/>
-                    <rect x="1020" y="0" width="30" height="90" class="white-key" data-note="B5"/>
-
-                    <rect x="1050" y="0" width="30" height="90" class="white-key" data-note="C6"/>
-                    <rect x="1080" y="0" width="30" height="90" class="white-key" data-note="D6"/>
-                    <rect x="1110" y="0" width="30" height="90" class="white-key" data-note="E6"/>
-                    <rect x="1140" y="0" width="30" height="90" class="white-key" data-note="F6"/>
-                    <rect x="1170" y="0" width="30" height="90" class="white-key" data-note="G6"/>
-                    <rect x="1200" y="0" width="30" height="90" class="white-key" data-note="A6"/>
-                    <rect x="1230" y="0" width="30" height="90" class="white-key" data-note="B6"/>
-
-                    <rect x="1260" y="0" width="30" height="90" class="white-key" data-note="C7"/>
-                    <rect x="1290" y="0" width="30" height="90" class="white-key" data-note="D7"/>
-                    <rect x="1320" y="0" width="30" height="90" class="white-key" data-note="E7"/>
-                    <rect x="1350" y="0" width="30" height="90" class="white-key" data-note="F7"/>
-                    <rect x="1380" y="0" width="30" height="90" class="white-key" data-note="G7"/>
-                    <rect x="1410" y="0" width="30" height="90" class="white-key" data-note="A7"/>
-                    <rect x="1440" y="0" width="30" height="90" class="white-key" data-note="B7"/>
-
-                    <!-- C labels -->
-                    <text x="15"   y="60" text-anchor="middle" class="label">C1</text>
-                    <text x="225"  y="60" text-anchor="middle" class="label">C2</text>
-                    <text x="435"  y="60" text-anchor="middle" class="label">C3</text>
-                    <text x="645"  y="60" text-anchor="middle" class="label">C4</text>
-                    <text x="855"  y="60" text-anchor="middle" class="label">C5</text>
-                    <text x="1065" y="60" text-anchor="middle" class="label">C6</text>
-                    <text x="1275" y="60" text-anchor="middle" class="label">C7</text>
-
-                    <!-- Beginner labels -->
-                    <text x="255" y="60" text-anchor="middle" class="label">D</text>
-                    <text x="285" y="60" text-anchor="middle" class="label">E</text>
-                    <text x="315" y="60" text-anchor="middle" class="label">F</text>
-                    <text x="345" y="60" text-anchor="middle" class="label">G</text>
-                    <text x="375" y="60" text-anchor="middle" class="label">A</text>
-                    <text x="405" y="60" text-anchor="middle" class="label">B</text>
-
-                    <!-- Black keys C1–B7 -->
-                    <rect x="21"   y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs1"/>
-                    <rect x="51"   y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds1"/>
-                    <rect x="111"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs1"/>
-                    <rect x="141"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs1"/>
-                    <rect x="171"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As1"/>
-
-                    <rect x="231"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs2"/>
-                    <rect x="261"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds2"/>
-                    <rect x="321"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs2"/>
-                    <rect x="351"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs2"/>
-                    <rect x="381"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As2"/>
-
-                    <rect x="441"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs3"/>
-                    <rect x="471"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds3"/>
-                    <rect x="531"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs3"/>
-                    <rect x="561"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs3"/>
-                    <rect x="591"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As3"/>
-
-                    <rect x="651"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs4"/>
-                    <rect x="681"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds4"/>
-                    <rect x="741"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs4"/>
-                    <rect x="771"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs4"/>
-                    <rect x="801"  y="0" width="18" height="46" rx="4" class="black-key" data-note="As4"/>
-
-                    <rect x="861"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs5"/>
-                    <rect x="891"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds5"/>
-                    <rect x="951"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs5"/>
-                    <rect x="981"  y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs5"/>
-                    <rect x="1011" y="0" width="18" height="46" rx="4" class="black-key" data-note="As5"/>
-
-                    <rect x="1071" y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs6"/>
-                    <rect x="1101" y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds6"/>
-                    <rect x="1161" y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs6"/>
-                    <rect x="1191" y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs6"/>
-                    <rect x="1221" y="0" width="18" height="46" rx="4" class="black-key" data-note="As6"/>
-
-                    <rect x="1281" y="0" width="18" height="46" rx="4" class="black-key" data-note="Cs7"/>
-                    <rect x="1311" y="0" width="18" height="46" rx="4" class="black-key" data-note="Ds7"/>
-                    <rect x="1371" y="0" width="18" height="46" rx="4" class="black-key" data-note="Fs7"/>
-                    <rect x="1401" y="0" width="18" height="46" rx="4" class="black-key" data-note="Gs7"/>
-                    <rect x="1431" y="0" width="18" height="46" rx="4" class="black-key" data-note="As7"/>
-                </g>
+                <!-- Keys are drawn by keyboard.js, for the size chosen in More -->
+                <g id="piano-keys"></g>
             </svg>
                 </div>
             </div>
@@ -403,14 +211,18 @@
                 <span class="practice-label practice-label-phone" id="keys-label">Keys</span>
                 <div class="practice-controls">
                 <div class="practice-row">
-                <div id="octave-controls" class="octave-controls">
-                    <button class="btn octave-btn" id="decreaseOctave" onclick="decreaseOctave()" aria-label="Octave down"><i class="bi bi-dash"></i></button>
-                    <span class="octave-text">Octave <strong id="changeOctave">4</strong></span>
-                    <button class="btn octave-btn" id="increaseOctave" onclick="increaseOctave()" aria-label="Octave up"><i class="bi bi-plus"></i></button>
-                </div>
-                <div class="form-check form-switch mb-0 keys-toggle">
-                    <input class="form-check-input" type="checkbox" id="toggleExtended">
-                    <label class="form-check-label" for="toggleExtended">88 keys</label>
+                <select class="form-select keyboard-size" id="keyboard-size" aria-label="Keyboard size" title="How many keys the piano shows">
+                    <option value="25">25 keys</option>
+                    <option value="37">37 keys</option>
+                    <option value="49" selected>49 keys</option>
+                    <option value="61">61 keys</option>
+                    <option value="76">76 keys</option>
+                    <option value="88">88 keys</option>
+                </select>
+                <div id="octave-controls" class="octave-controls" role="group" aria-label="Move the keyboard">
+                    <button class="btn octave-btn" id="decreaseOctave" onclick="decreaseOctave()" aria-label="Move keys down an octave"><i class="bi bi-dash"></i></button>
+                    <span class="octave-text" id="keyboard-range" aria-live="polite">C2&ndash;C6</span>
+                    <button class="btn octave-btn" id="increaseOctave" onclick="increaseOctave()" aria-label="Move keys up an octave"><i class="bi bi-plus"></i></button>
                 </div>
                 </div>
                 </div>
@@ -730,7 +542,7 @@
 
             <div class="dialog-pane" role="tabpanel" id="help-pane-tips" aria-labelledby="help-tab-tips" hidden>
                 <ul class="help-tips">
-                    <li><b>Small piano?</b> Turn on <b>Limit Notes to Piano Size</b> in Settings so you only see notes that fit. Use the octave buttons to move the keyboard, or switch on <b>88-Key Extended</b>.</li>
+                    <li><b>Notes off the keyboard?</b> Under <b>More</b>, pick how many keys the piano shows (25 up to all 88, to match your own keyboard) and use <b>+</b> and <b>&minus;</b> to move it an octave. Or turn on <b>Limit Notes to Piano Size</b> in Settings so you only see notes that fit.</li>
                     <li><b>Choppy playback?</b> Turn on <b>Performance Mode</b> in Settings.</li>
                     <li><b>Hard to read?</b> Try <b>High Contrast Mode</b>, the <b>Light</b> theme, or make everything bigger with <b>UI, Text &amp; Button Scale</b>.</li>
                     <li><b>Learning a hard piece?</b> Slow the tempo right down and practise one hand at a time, then speed up as it gets easier.</li>
@@ -759,6 +571,7 @@
     <script src="settings.js"></script>
     <script src="help.js"></script>
     <script src="./midi-upload.js"></script>
+    <script src="./keyboard.js"></script>
     <script src="./script.js"></script>
     <script src="./loop.js"></script>
     <script src="./sort-notes.js"></script>

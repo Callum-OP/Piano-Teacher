@@ -275,7 +275,7 @@ function getEditorRange() {
 function liveKeyLayout(hostRect) {
     const keys = [];
     const piano = (typeof activePiano !== "undefined" && activePiano)
-        ? activePiano : document.getElementById("piano-standard");
+        ? activePiano : document.getElementById("piano-keys");
     if (!piano) return { keys };
     piano.querySelectorAll("[data-note]").forEach(el => {
         const r = el.getBoundingClientRect();

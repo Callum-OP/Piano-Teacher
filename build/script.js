@@ -24,12 +24,6 @@ let totalDuration = 0;
 let isScrubbingTimeline = false;
 let rewindInterval, forwardInterval;
 
-// Octave set up
-let baseOctave = 4;
-let octaveChange = 0;
-const MAXOCTAVE = 7;
-const MINOCTAVE = 2;
-
 // Range inputs
 const timeline = document.getElementById("timeline");
 const tempo = document.getElementById("tempo");
@@ -70,18 +64,8 @@ let countdownSeconds = 0;
 let countdownInterval = null;
 let countdownPaused = false;
 
-// Extend piano
-const toggleExtended = document.getElementById('toggleExtended');
-const keysGroup = document.getElementById('keys');
-const pianoCard = document.querySelector('.piano-card');
-
-// Widths of ranges in px
-const WIDTHSTANDARD = 1168;  // C2–B5
-const WIDTHEXTENDED = 2047; // C1–B7
-const OFFSETC2 = 210;
-
-// Piano control inputs
-let activePiano = document.getElementById("piano-standard");
+// The keys on screen (drawn by keyboard.js, for the size chosen in More)
+let activePiano = document.getElementById("piano-keys");
 
 // Wakelock
 let wakeLock = null;
@@ -360,11 +344,19 @@ function stopAllNotes() {
     cutVoices(voices.slice(), 0.05);
 }
 
+// Notes with no recording of their own borrow a neighbour's, played higher or lower
+const SOUND_STAND_INS = { as0: { from: "a0", semitones: 1 } };
+function soundFor(noteName) {
+    const key = String(noteName).toLowerCase();
+    const standIn = SOUND_STAND_INS[key];
+    return standIn ? { key: standIn.from, rate: Math.pow(2, standIn.semitones / 12) } : { key, rate: 1 };
+}
+
 // Fetch + decode a note's sound into the cache (once). Returns a promise so callers
 // can await it; de-duplicates concurrent loads of the same note.
 const loadingBuffers = {};
 function preloadNote(noteName) {
-    const key = String(noteName).toLowerCase();
+    const key = soundFor(noteName).key;
     if (audioBuffers[key]) return Promise.resolve();
     if (loadingBuffers[key]) return loadingBuffers[key];
     loadingBuffers[key] = (async () => {
@@ -387,7 +379,7 @@ function preloadNote(noteName) {
 let preloadGen = 0;
 function preloadNotes(noteNames) {
     const gen = ++preloadGen;
-    const queue = [...new Set((noteNames || []).map(n => String(n).toLowerCase()))]
+    const queue = [...new Set((noteNames || []).map(n => soundFor(n).key))]
         .filter(k => !audioBuffers[k]);
     let i = 0;
     function next() {
@@ -398,7 +390,7 @@ function preloadNotes(noteNames) {
 }
 
 async function playNote(filePath, noteName) {
-    const key = noteName.toLowerCase();
+    const { key, rate } = soundFor(noteName);
 
     // Make sure the sound is loaded (instant if it was preloaded)
     if (!audioBuffers[key]) {
@@ -416,6 +408,7 @@ async function playNote(filePath, noteName) {
     const src = audioContext.createBufferSource();
     const gain = audioContext.createGain();
     src.buffer = audioBuffers[key];
+    if (rate !== 1) src.playbackRate.value = rate;
     src.connect(gain);
     gain.connect(masterGain);
     gain.gain.setValueAtTime(VOICE_GAIN, now);
@@ -1083,105 +1076,35 @@ function startForward() {
 function stopForward() {
     clearInterval(forwardInterval);
 }
-function increaseOctave() {
-    // Grab all standard piano labels
-    const labels = document.querySelectorAll("#piano-standard .c");
-
-    // Add an octave number to each
-    if (baseOctave + 1 < MAXOCTAVE) {
-        labels.forEach((label, i) => {
-            const match = label.textContent.trim().match(/^([A-G][s#]?)(\d)$/);
-            if (match) {
-                const [, note, octave] = match;
-                label.textContent = note + (parseInt(octave, 10) + 1);
-            }
-        });
-        baseOctave = baseOctave + 1;
-        octaveChange = octaveChange + 1;
-
-        // Set button value label
-        const button = document.querySelector("#changeOctave");
-        button.textContent = baseOctave;
-
-        // Change note data of keys
-        updateKeyNotes();
-    }
-}
-function decreaseOctave() {
-    // Grab all standard piano labels
-    const labels = document.querySelectorAll("#piano-standard .c");
-
-    // Take away an octave number from each
-    if (baseOctave - 1 > MINOCTAVE) {
-        labels.forEach((label, i) => {
-            const match = label.textContent.trim().match(/^([A-G][s#]?)(\d)$/);
-            if (match) {
-                const [, note, octave] = match;
-                label.textContent = note + (parseInt(octave, 10) - 1);
-            }
-        });
-        baseOctave = baseOctave - 1;
-        octaveChange = octaveChange - 1;
-    }
-
-    // Set button value label
-    const button = document.querySelector("#changeOctave");
-    button.textContent = baseOctave;
-
-    // Change note data of keys
-    updateKeyNotes();
-}
-// Get up original keys
-const keys = document.querySelectorAll(
-  "#piano-standard .white-key, #piano-standard .black-key"
-);
-// Set up base keys using original keys
-keys.forEach(key => {
-  if (!key.dataset.baseNote) {
-    key.dataset.baseNote = key.dataset.note; // e.g. "C2"
-  }
-});
-function updateKeyNotes() {
-    keys.forEach(key => {
-        const base = key.dataset.baseNote; // The original keys
-        const match = base.match(/^([A-G][s#]?)(\d+)$/);
-        if (match) {
-        const [, noteName, octave] = match;
-        let newOctave = parseInt(octave, 10) + octaveChange;
-        if (newOctave < 0) newOctave = 0;
-        if (newOctave > 7) newOctave = 7;
-        key.dataset.note = noteName + newOctave;
-        }
-    });
-    updatePiano();
-}
-
 // --- Connect piano keys to allow for manual playing ---
+// One set of listeners on the piano itself, as the keys are redrawn when the size changes
 const piano = document.getElementById("piano");
 if (piano) {
-    piano.querySelectorAll("[data-note]").forEach(key => {
-        // Play a note
-        const start = (e) => {
-            e.preventDefault();
-            key.classList.add("active");
-            const noteName = key.dataset.note;
-            playNote("./sounds/" + noteName.toLowerCase() + ".ogg", noteName);
-            highlightKey(noteName.toLowerCase(), 200, "Right");
-        };
-
-        // Stop a note
-        const stop = () => {
-            key.classList.remove("active");
-            const noteName = key.dataset.note;
-            stopNote(noteName);
-        };
-        // Call function depending on event detected
-        key.addEventListener("mousedown", start);
-        key.addEventListener("mouseup", stop);
-        key.addEventListener("mouseleave", stop);
-        key.addEventListener("touchstart", start, { passive: false });
-        key.addEventListener("touchend", stop);
-    });
+    const keyFrom = (e) => e.target && e.target.closest ? e.target.closest("[data-note]") : null;
+    // Play a note
+    const start = (e) => {
+        const key = keyFrom(e);
+        if (!key) return;
+        e.preventDefault();
+        key.classList.add("active");
+        const noteName = key.dataset.note;
+        playNote("./sounds/" + noteName.toLowerCase() + ".ogg", noteName);
+        highlightKey(noteName.toLowerCase(), 200, "Right");
+    };
+    // Stop a note
+    const stop = (e) => {
+        const key = keyFrom(e);
+        if (!key) return;
+        // Moving within the same key isn't leaving it
+        if (e.type === "mouseout" && e.relatedTarget && key.contains(e.relatedTarget)) return;
+        key.classList.remove("active");
+        stopNote(key.dataset.note);
+    };
+    piano.addEventListener("mousedown", start);
+    piano.addEventListener("mouseup", stop);
+    piano.addEventListener("mouseout", stop);
+    piano.addEventListener("touchstart", start, { passive: false });
+    piano.addEventListener("touchend", stop);
 }
 
 // --- Clear/reset autoplay ---
@@ -1296,28 +1219,13 @@ function updateRangeFill(range) {
 }
 updateRangeFill(tempo);
 
-// --- Extend piano ---
-// Change which piano is showing depending on extended toggle button
-function showExtendedPiano(isExtended) {
-    document.getElementById("piano-standard").style.display = isExtended ? "none" : "inline";
-    document.getElementById("piano-extended").style.display = isExtended ? "inline" : "none";
-    activePiano = document.getElementById(isExtended ? "piano-extended" : "piano-standard");
-}
-// Make changes to piano size or falling notes
+// --- Keyboard size ---
+// Redraw the keys (after a size or octave change) and re-aim the falling notes
 function updatePiano() {
-    const isExtended = toggleExtended.checked;
-    showExtendedPiano(isExtended);
+    if (typeof renderKeyboard === "function") renderKeyboard();
     updateNotePositions();
     updateNoteTargets();
 
-    // Hide octave controls when extended
-    const oc = document.getElementById("octave-controls");
-    oc.classList.toggle("d-none", isExtended);
-
-    // Set height of piano svg and card
-    if (isExtended) {piano.setAttribute("viewBox", "0 0 844 53");} 
-    else {piano.setAttribute("viewBox", "0 0 844 91");}
-    
     // Mute audio
     stopAllNotes();
 
@@ -1398,14 +1306,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Toggle handler
-toggleExtended.addEventListener('change', () => {
-    updatePiano();
-});
 // Re-measure after the layout changes size (window resize, turning a phone, the
-// More button, switching layout preview). Only moves things: unlike updatePiano(),
-// which is for switching between 61 and 88 keys, it doesn't cut the sound.
+// More button). Only moves things: unlike updatePiano(), which redraws the keys
+// for a new keyboard size, it doesn't cut the sound.
 function relayoutPiano() {
+    if (typeof fitKeyboardHeight === "function") fitKeyboardHeight();
     updateNotePositions();
     updateNoteTargets();
     if (typeof refreshEditorLayout === "function") refreshEditorLayout();

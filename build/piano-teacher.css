@@ -455,14 +455,6 @@ body.is-playing .practice-bar {
     z-index: 1;
 }
 
-#piano-standard, #piano-extended {
-    display: none;
-}
-
-#piano-standard.active, #piano-extended.active {
-    display: inline;
-}
-
 /* Interactive SVG Keys */
 .white-key {
     fill: var(--white-key-color);
@@ -805,11 +797,13 @@ body.no-glow #stop:hover i {
 .form-check-label, .form-label, .settings-dialog, footer {
     font-size: calc(1rem * var(--ui-scale-factor)) !important;
 }
+/* --key-label-scale (set by keyboard.js) keeps labels the same size on screen
+   when a smaller keyboard makes the keys wider */
 .label {
-    font-size: calc(12px * var(--ui-scale-factor));
+    font-size: calc(12px * var(--ui-scale-factor) * var(--key-label-scale, 1));
 }
 svg#piano .c-label {
-    font-size: calc(9px * var(--ui-scale-factor));
+    font-size: calc(9px * var(--ui-scale-factor) * var(--key-label-scale, 1));
 }
 p {
     font-size: calc(1rem * var(--ui-scale-factor));
@@ -1955,10 +1949,12 @@ body:not(.has-piece) .loop-speedup {
     font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
     white-space: nowrap;
 }
-.octave-text strong {
-    display: inline-block;
-    min-width: 1ch;
+.octave-text {
+    min-width: 5.2em; /* the same width for C1-C3 and C5-C8, so the buttons don't shift */
     text-align: center;
+}
+#octave-controls .octave-btn:disabled {
+    opacity: 0.35;
 }
 #octave-controls .octave-btn {
     width: calc(30px * var(--ui-scale-factor));
@@ -1969,9 +1965,37 @@ body:not(.has-piece) .loop-speedup {
 #octave-controls .octave-btn i {
     font-size: calc(1rem * var(--ui-scale-factor)) !important;
 }
-.keys-toggle .form-check-label {
+/* Keyboard size picker: looks like the bar's buttons */
+.keyboard-size.form-select {
+    width: auto;
+    min-height: calc(30px * var(--ui-scale-factor));
+    padding: 2px 30px 2px 10px;
     font-size: calc(0.9rem * var(--ui-scale-factor)) !important;
-    white-space: nowrap;
+    color: var(--text);
+    background-color: rgba(255, 255, 255, 0.05);
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23cbd5e1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    background-position: right 9px center;
+    background-size: 12px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    cursor: pointer;
+}
+.keyboard-size.form-select:hover {
+    border-color: var(--accent-3);
+}
+.keyboard-size.form-select:focus {
+    border-color: var(--accent-3);
+    box-shadow: 0 0 0 2px rgba(255, 159, 67, 0.35);
+}
+.keyboard-size option {
+    color: #111827;
+    background: #ffffff;
+}
+html.theme-light .keyboard-size.form-select {
+    color: #111827;
+    background-color: #ffffff;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23374151' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+    border-color: rgba(0, 0, 0, 0.2);
 }
 
 /* --- Choose music pop-up --- */
